@@ -1,0 +1,3 @@
+// The gift shop, with the first pack.
+module.exports = async ({ ex, shot, wait, reload }) => { const click = async (s, t = 500) => { await ex(s => { const e = [...document.querySelectorAll(s)].pop(); if (!e) throw Error('no ' + s); e.click(); }, s); await wait(t); };
+await shot('d0.png'); await click('[data-place=gifts]', 900); await shot('d1.png'); await click('[data-pack=clover]', 800); await shot('d2.png'); await click('.till', 1000); await shot('d3.png'); await click('.present', 1600); await shot('d4.png'); await click('[data-loot=hat]', 1200); await shot('d5.png'); await reload(); await click('[data-place=gifts]', 900); await shot('d6.png'); };

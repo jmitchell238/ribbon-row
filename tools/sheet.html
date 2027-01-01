@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Ribbon Row pieces</title>
+<style>body{margin:0;padding:24px;width:2400px;background:#fff7f0;color:#43204f;font:800 26px Grandstander,sans-serif}h2{margin:22px 4px 8px}.g{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}.c{background:#fff;border-radius:18px;text-align:center;box-shadow:inset 0 0 0 2px #f4dde8}canvas{width:100%;display:block}</style>
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@800&display=swap" rel="stylesheet"><body><script type="module">
+import { CATS, STREET, version } from '../js/catalog.js';
+import { figure, measure, tile } from '../js/art/figure.js';
+import { loaded, loadPacks } from '../js/packs.js';
+const q = new URLSearchParams(location.search), want = q.get('cats')?.split(','), NAMES = { bangs: 'Bangs', back: 'Back hair', eyes: 'Eyes', brows: 'Brows', mouth: 'Mouths', cheeks: 'Cheeks and face paint', top: 'Tops', bottom: 'Bottoms', dress: 'Dresses', jacket: 'Jackets and capes', shoes: 'Shoes', socks: 'Socks', hat: 'Hats, ears and bows', glasses: 'Glasses', neck: 'Necklaces and scarves', wear: 'Wings and bags', hold: 'Things to hold' };
+const close = { bangs: 1, back: 1.0, eyes: 2, brows: 2, mouth: 2, cheeks: 2, glasses: 2, hat: 1 }, base = [STREET[0], STREET[1], STREET[4]];
+const only = q.get('pack'); if (only) await loadPacks({ [only]: 1 }); // ?pack=clover shows one pack's pieces
+let t0 = performance.now(), count = 0;
+for (const c of CATS) { if (c.id === 'people' || want && !want.includes(c.id) || only && !c.items.some(i => i.startsWith(only + '.'))) continue;
+  let g = only && document.querySelector('.g'); if (!g) { document.body.insertAdjacentHTML('beforeend', only ? '<h2>Pack pieces, shown on three people</h2>' : `<h2>${NAMES[c.id]}</h2>`); g = document.createElement('div'); g.className = 'g'; if (only) g.style.gridTemplateColumns = 'repeat(4,1fr)'; document.body.append(g); }
+  c.items.forEach((id, i) => { if (only && !id.startsWith(only + '.')) return; const d = document.createElement('div'); d.className = 'c'; const cv = document.createElement('canvas'), z = close[c.id]; cv.width = 870; cv.height = z ? 440 : 640; const x = cv.getContext('2d');
+    base.forEach((b, j) => { const v = version(c.id, i, j), k = { ...structuredClone(b), glasses: null, wear: null, hat: null, cheeks: null }; if (c.paint === 'hair') { k[c.id] = id; k.hair = v; if (c.id === 'bangs') k.back = ['bob', 'short', 'long'][j]; else k.bangs = ['choppy', 'sleek', 'swoop'][j]; } else k[c.id] = v; if (c.id === 'dress' || c.id === 'top' || c.id === 'bottom') k.jacket = null; if (c.id === 'socks') { k.bottom = version('bottom', 1, j); k.shoes = version('shoes', 2, j); } if (c.id === 'shoes') { k.bottom = version('bottom', 0, j); k.socks = null; } if (c.id === 'neck') { k.top = version('top', 2, 3); k.jacket = null; }
+      if (['top','jacket'].includes(c.id)) k.bottom = version('bottom', 1, j);
+      const m = measure(k); x.save();
+      if (c.id === 'back') { const s = .62; x.translate(150 + j * 285, 205); x.scale(s, s); x.translate(0, -m.head); } else if (c.id === 'hat') { x.translate(150 + j * 285, 270); x.scale(.8, .8); x.translate(0, -m.head); } else if (z) { x.translate(150 + j * 285, 230); x.scale(1.12, 1.12); x.translate(0, -m.head - (c.id === 'bangs' ? -4 : 16)); } else { const s = Math.min(.74, 620 / (m.foot - m.head + 150)); x.translate((c.id === 'hold' ? 125 : 150) + j * 285, 632); x.scale(s, s); x.translate(0, -m.foot); }
+      x.beginPath(); x.rect(-142 / x.getTransform().a, -3000, 284 / x.getTransform().a, 6000); if (z) x.clip();
+      figure(x, k, { pose: ['easy', 'twirl', 'easy'][j] }); x.restore(); count++; });
+    d.append(cv); if (q.get('tiles')) { const t = document.createElement('canvas'); t.width = t.height = 200; t.style.width = '100px'; tile(t.getContext('2d'), c.id, version(c.id, i, 0)); d.append(t); } g.append(d); }); }
+console.log(count, 'figures', Math.round(performance.now() - t0) + 'ms'); document.body.dataset.ready = 1;
+</script></body>
