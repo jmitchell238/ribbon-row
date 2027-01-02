@@ -1,6 +1,7 @@
 // A place to play in. People and things are dragged with the finger, people sit, lie down, hold, eat and walk the stage.
 // Each one is a canvas painted only when it changes; moving it only moves the finished picture.
 import { PLACES, stuff } from './world.js';
+import { curtainHalf } from './walls.js';
 import { Pen, path, star, mix } from './art/rig.js';
 import { figure, measure, handAt, POSES } from './art/figure.js';
 import { h, btn, icon, later, dpr } from './dom.js';
@@ -30,7 +31,7 @@ export function scene(app, place) {
   const paintFix = e => {
     const f = e.f, [c, g] = canvas(f.w, f.h + 20, -f.w / 2, -f.h), n = new Pen(g);
     if (e.id === 'curtain') { // two halves that slide apart
-      const half = s => { const [c2, g2] = canvas(300, 590, 0, 0); for (let i = 0; i < 6; i++) { g2.fillStyle = i % 2 ? '#c42c5f' : '#e04a83'; g2.beginPath(); g2.rect(i * 50, 0, 51, 568); g2.arc(i * 50 + 25, 566, 25, 0, Math.PI); g2.fill(); } g2.fillStyle = '#ffd766'; g2.fillRect(s > 0 ? 0 : 286, 0, 14, 566); c2.className = 'half ' + (s > 0 ? 'r' : 'l'); c2.style.left = (s > 0 ? 0 : -300) + 'px'; c2.style.top = '-572px'; return c2; };
+      const half = s => { const [c2, g2] = canvas(300, 590, 0, 0); curtainHalf(g2, s); c2.className = 'half ' + (s > 0 ? 'r' : 'l'); c2.style.left = (s > 0 ? 0 : -300) + 'px'; c2.style.top = '-572px'; return c2; };
       e.el.replaceChildren(half(-1), half(1)); e.el.classList.toggle('open', !!bits.open); return; }
     stuff(n, f.art, f.col, 2.8); if (f.live) stuff(n, f.live(bits), f.col, 2.8); e.el.replaceChildren(c);
     if (e.cover) { const [c3, g3] = canvas(f.w, f.h + 20, -f.w / 2, -f.h); stuff(new Pen(g3), f.front.art, f.front.col || f.col, 2.8); e.cover.replaceChildren(c3); } };

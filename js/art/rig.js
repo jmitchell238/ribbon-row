@@ -100,7 +100,7 @@ export class Pen {
   grad(stops, y1, y2) { const g = this.x.createLinearGradient(0, y1, 0, y2); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
   pat(name, c, m) { return name ? patternFill(this.x, name, c, m) : null; }
   // everything outside a shape: the soft shade along its far edge
-  around(p) { const o = new Path2D(); o.rect(-900, -900, 1800, 2400); o.addPath(p); return o; }
+  around(p) { const o = new Path2D(); o.rect(-4000, -4000, 9000, 9000); o.addPath(p); return o; }
   area(pts, { fill, tone = fill, pat = null, patA = 1, shade = .9, inside = null, w = 3.2, off = [-7, -6], line = ink(tone) }) {
     const d = path(pts); this.fill(d, fill); if (pat) this.fill(d, pat, patA);
     if (shade || inside) this.clip(d, () => { if (shade) this.fill(this.around(path(pts.map(p => ({ ...p, x: p.x + off[0], y: p.y + off[1] })))), dusk(tone), shade * .62, 'evenodd'); inside?.(); });

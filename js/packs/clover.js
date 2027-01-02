@@ -1,5 +1,7 @@
 // The clover pack, for St. Patrick's Day: 11 pieces to wear or hold, a photo backdrop and 4 things for the places.
-import { P, path, sym, ring, puff, star, heart, oval, mix } from '../art/rig.js';
+import { P, path, sym, ring, puff, star, heart, oval, mix, ink, Pen } from '../art/rig.js';
+import { pts, rr, A, H, at, soft, tree, fence, skyFill, cloud, ground } from '../paintbox.js';
+import { rainbow } from '../backdrops.js';
 import { TOPS } from '../art/pieces.js';
 const GOLD = '#ffd24a', LEAF = '#4fae62', BOW = ['#ff6f61', '#ffb02e', '#ffe36b', '#6bc77f', '#5aa9ea', '#a684ea'];
 const turn = (pts, a, x, y) => pts.map(p => ({ ...p, x: x + p.x * Math.cos(a) - p.y * Math.sin(a), y: y + p.x * Math.sin(a) + p.y * Math.cos(a) }));
@@ -48,11 +50,10 @@ export default {
     'hold.pot': [['#43384f', '#5fc27a'], ['#6c4fc0', GOLD], ['#3fa463', '#fff1c9'], ['#ff6f9f', '#ffffff']],
   },
   boxes: { 'hat.topper': [0, -172, .68], 'hat.springs': [0, -140, .68], 'dress.rainbow': [0, 162, .58], 'bottom.clovers': [0, 174, 1], 'top.lucky': [0, 76, .9], 'neck.charm': [0, 46, 1.5], 'hold.rainbow': [0, -42, 1.1], 'hold.pot': [0, -22, 1.25], 'socks.clover': [0, 400, 1.2] },
-  backdrops: { hills: x => {
-    const g = x.createLinearGradient(0, 0, 0, 620); g.addColorStop(0, '#9fdcf8'); g.addColorStop(1, '#f2fbe9'); x.fillStyle = g; x.fillRect(0, 0, 600, 800); BOW.forEach((c, i) => { x.strokeStyle = c; x.lineWidth = 23; x.beginPath(); x.arc(330, 560, 330 - i * 22, Math.PI, 0); x.stroke(); });
-    for (const [a, b, s] of [[90, 120, 1], [500, 90, .8]]) for (const [u, v, r] of [[-46, 8, 24], [-14, -8, 36], [28, 0, 30], [56, 12, 18]]) F(x, oval(a + u * s, b + v * s, r * s), '#ffffff', .95);
-    F(x, '-20,560! 120,500 260,540 420,490 620,545! 620,820! -20,820!', '#9fe07f'); F(x, '-20,660! 160,610 330,650 480,606 620,640! 620,820! -20,820!', '#7ccf6f'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) cl(x, r() * 600, 560 + r() * 60, 9 + r() * 6, '#6bbf6a', r() - .5); for (let i = 0; i < 22; i++) cl(x, r() * 600, 680 + r() * 110, 15 + r() * 10, '#4fae62', r() - .5);
-    F(x, oval(506, 690, 74, 12), '#4f9a5c', .6); F(x, oval(506, 590, 56, 26), GOLD); for (const [a, b] of [[474, 580], [506, 568], [538, 580]]) F(x, oval(a, b, 15), '#ffe78f'); F(x, '448,604 428,650 450,690 506,696 562,690 584,650 564,604', '#43384f'); F(x, '436,590! 576,590! 580,612! 432,612!', '#5b4d6a'); cl(x, 506, 648, 24, '#6bc77f'); } },
+  backdrops: { hills: x => { const n = new Pen(x), LEAVES = [LEAF, '#6bc77f', '#3fa463'], big = (a, b, r, c, t) => { soft(n, a + 4, b + r * 1.05, r * .6, r * .14, .18); clover(a, b, r, 'm', t).forEach(([, q]) => A(n, q, c, { w: 2.2, off: [-3, -3], shade: .35 })); for (const q of [0, 2.05, -2.05]) n.line(path(pts([[a, b], [a + Math.sin(q + t) * r * .6, b - Math.cos(q + t) * r * .6]]), false), ink(c), 2, .4); };
+    skyFill(n, 0, 0, 600, 800, [[0, '#63c0f2'], [.5, '#c2ecfa'], [1, '#f4fbe4']]); cloud(n, 96, 104, .9); cloud(n, 486, 84, .7); rainbow(n, 312, 560, 300, 22); ground(n, [[-20, 560], [120, 506], [270, 552], [420, 498], [620, 548]], 820, '#9bd9a8'); cloud(n, 40, 560, .8); tree(n, 128, 552, .46, 2, 1); tree(n, 176, 560, .5, 0, 3); tree(n, 556, 548, .5, 0, 6); ground(n, [[-20, 618], [160, 578], [340, 620], [490, 582], [620, 606]], 820, '#8fd66f'); fence(n, [[-10, 640], [130, 622]], 44); tree(n, 40, 660, 1, 0, 2); ground(n, [[-20, 690], [170, 656], [350, 690], [620, 648]], 830, '#74c95f');
+    let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 20; i++) cl(x, r() * 600, 600 + r() * 50, 8 + r() * 5, '#57b25a', r() - .5); for (const [a, b, q, c, t] of [[60, 716, 24, 1, -.2], [128, 752, 30, 0, .15], [34, 776, 30, 2, .1], [200, 786, 22, 1, -.2], [396, 784, 22, 2, .2], [586, 766, 26, 0, -.1], [452, 756, 20, 1, .1]]) big(a, b, q, LEAVES[c], t);
+    at(n, 512, 752, 1, () => { soft(n, 12, 0, 84, 12, .24); A(n, '-62,-104 -84,-52 -58,-8 0,0 58,-8 84,-52 62,-104', '#4b3f5e', { off: [-13, -9], w: 3.6 }); H(n, '-58,-78 -50,-84 -50,-40 -58,-36', '#ffffff', .4); n.fill(oval(0, -116, 62, 26), ink(GOLD)); for (const [a, b] of [[-44, -116], [44, -116], [-22, -130], [22, -130], [0, -142], [-10, -114], [20, -112]]) { A(n, ring(a, b, 18), GOLD, { w: 2.8, off: [-4, -4] }); n.line(oval(a, b, 11), ink(GOLD), 1.8, .5); } A(n, rr(-78, -112, 156, 22, 9), '#6a5a80', { w: 3.2, off: [-5, -6] }); clover(0, -48, 26, 'm').forEach(([, q]) => A(n, q, '#6bc77f', { w: 2.8, off: [-4, -4] })); }); } },
   things: {
     show: { balloon: T(1120, 1120, 90, 236, [['l', '0,0 -6,-46 2,-90 0,-128', 2.8], ...clover(0, -176, 54, 'm'), ['t', ring(0, -176, 9)]], [['#5fc27a', GOLD], [GOLD, '#3fa463'], ['#ff8fb4', '#ffffff']]) },
     room: { pot: T(1010, 1130, 126, 118, pot(0, 0, 1), [['#43384f', '#5fc27a'], ['#6c4fc0', GOLD], ['#ff6f9f', '#ffffff']], { tap: 'confetti' }) },

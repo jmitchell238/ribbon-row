@@ -16,7 +16,8 @@ npx --yes http-server -p 8123 -c-1
 
 - `js/art/` the drawings. `rig.js` has the body measurements that every piece follows, so one drawing fits a child, a teen and an adult
 - `js/catalog.js` what is on the shelves, the colours and the people on the street
-- `js/app.js` the screens, `js/scene.js` playing in a place, `js/world.js` the map and the places, `js/gifts.js` the gift shop
+- `js/app.js` the screens, `js/scene.js` playing in a place, `js/gifts.js` the gift shop
+- `js/paintbox.js` the shared drawing tools, `js/town.js` the map, `js/walls.js` the rooms, `js/shops.js` the street and the shop interiors, `js/world.js` the furniture and things, `js/backdrops.js` the photo backdrops
 - `js/store.js` saves, kept on the device
 - `tools/sheet.html` every piece on three people. Add `?pack=clover` for one pack
 - `tools/cover.html` the pictures for the Arcade Hub

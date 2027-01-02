@@ -1,0 +1,107 @@
+// The paintbox: everything that is not a person or a piece of clothing is drawn with these, so the whole game has one look.
+// One light from the upper left, an ink outline in the colour of the thing, a soft shade along the far edge.
+import { P, path, brush, puff, star, heart, ring, oval, mix, ink, dusk, Pen, makeFit } from './art/rig.js';
+import { paint } from './art/figure.js';
+
+/* ---------------------------------------------------------------- tools */
+export const rand = (s = 7) => () => (s = s * 16807 % 2147483647) / 2147483647;
+export const pts = l => l.map(([x, y, soft]) => ({ x, y, c: !soft }));
+export const box = (x, y, w, h) => pts([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+export const rr = (x, y, w, h, r = 10) => pts([[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]]);
+export const arch = (x, y, w, h) => [{ x: x - w / 2, y, c: 1 }, { x: x - w / 2, y: y - h + w / 2, c: 1 }, { x: x - w * .36, y: y - h + w * .14 }, { x, y: y - h }, { x: x + w * .36, y: y - h + w * .14 }, { x: x + w / 2, y: y - h + w / 2, c: 1 }, { x: x + w / 2, y, c: 1 }];
+export const mv = (p, dx, dy, k = 1) => P(p).map(q => ({ ...q, x: q.x * k + dx, y: q.y * k + dy }));
+export const oval2 = (x, y, a, b) => ring(x, y, a, b);
+export const shady = c => mix(mix(c, '#7a3f9c', .26), '#3b1640', .12);
+export const A = (n, p, fill, o = {}) => n.area(P(p), { fill, w: 3, off: [-7, -6], ...o, pat: o.pat ? n.pat(o.pat, o.b || mix(fill, '#ffffff', .4), fill) : null });
+export const D = (n, p, c, w = 2.6, a = .8) => n.fill(brush(P(p), w), ink(c), a);
+export const H = (n, p, c = '#ffffff', a = .5) => n.fill(Array.isArray(p) || typeof p === 'string' ? path(P(p)) : p, c, a);
+export const at = (n, x, y, s, f, r = 0) => n.at(x, y, r, s, s, f);
+export const soft = (n, x, y, rx, ry, a = .2) => n.fill(oval(x, y, rx, ry), '#2c5a4a', a);
+
+// overlapping round tiles on a sloping roof, corners: top left, top right, bottom right, bottom left
+export function roof(n, [a, b, c, d], rows, cols, col, seed = 3) {
+  const r = rand(seed), m = (u, v) => { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, X = d[0] + (c[0] - d[0]) * u, Y = d[1] + (c[1] - d[1]) * u; return { x: x + (X - x) * v, y: y + (Y - y) * v }; };
+  n.fill(path(pts([a, b, c, d])), shady(col));
+  for (let j = rows - 1; j >= 0; j--) for (let i = 0; i < cols + (j % 2); i++) {
+    const u0 = Math.max(0, (i - (j % 2) * .5) / cols), u1 = Math.min(1, (i + 1 - (j % 2) * .5) / cols), v0 = j / rows, v1 = (j + 1.28) / rows, um = (u0 + u1) / 2, q = r(), t = q > .8 ? mix(col, '#ffffff', .14) : q < .22 ? mix(col, '#7a3f9c', .12) : col;
+    const s = [{ ...m(u0, v0), c: 1 }, { ...m(u1, v0), c: 1 }, { ...m(u1, v0 + (v1 - v0) * .62), c: 0 }, { ...m(um, v1), c: 0 }, { ...m(u0, v0 + (v1 - v0) * .62), c: 0 }], g = path(s);
+    n.fill(g, j === 0 ? mix(t, '#ffffff', .1) : t); n.line(g, ink(col), 1.9, .75); n.line(path([m(u0 + (u1 - u0) * .2, v0 + (v1 - v0) * .66), m(um - (u1 - u0) * .1, v1 - .06 / rows * 2)], false), '#ffffff', 2.4, .32); }
+  n.line(path(pts([a, b, c, d])), ink(col), 3.4);
+}
+// a house seen a little from the right: front wall, shaded side wall with its gable, tiled front slope
+export function house(n, { x0, x1, h, R, D: dx = 78, E = 34, wall, tile, over = 20, rows = 6, cols = 12, seed }) {
+  const mx = dx / 2, my = -E / 2;
+  A(n, pts([[x1, 0], [x1 + dx, -E], [x1 + dx, -h - E], [x1 + mx, -h + my - R], [x1, -h]]), shady(wall), { shade: 0 });
+  A(n, box(x0, -h, x1 - x0, h), wall, { off: [-4, -3] }); n.fill(path(box(x0, -h, x1 - x0, 20)), shady(wall), .55);
+  A(n, pts([[x1 + mx - 2, -h + my - R - 8], [x1 + mx + 14, -h + my - R - 8], [x1 + dx + 18, -h - E + 12], [x1 + dx + 2, -h - E + 16]]), mix(shady(tile), '#3b1640', .15), { shade: 0, w: 2.8 });
+  roof(n, [[x0 - over + mx * .8, -h + my - R], [x1 + over * .4 + mx, -h + my - R], [x1 + over, -h + 10], [x0 - over, -h + 10]], rows, cols, tile, seed);
+  A(n, pts([[x0 - over + mx * .8 - 4, -h + my - R - 9], [x1 + over * .4 + mx + 4, -h + my - R - 9], [x1 + over * .4 + mx + 4, -h + my - R + 5], [x0 - over + mx * .8 - 4, -h + my - R + 5]]), mix(tile, '#ffffff', .18), { shade: 0, w: 2.6 });
+}
+export const planks = (n, x, y, w, h, c, step = 22, dir) => { for (let i = step; i < (dir ? w : h); i += step) n.line(path(pts(dir ? [[x + i, y], [x + i, y + h]] : [[x, y + i], [x + w, y + i]]), false), ink(c), 1.5, .2); };
+export function win(n, x, y, w, h, { frame = '#fff9ee', glass = ['#a9e3f2', '#e9fbff'], cross = 1, top, inside, sill = 1 } = {}) {
+  const shape = (g, t) => top ? arch(x, y + h / 2 + g, w + g * 2, h + g * 2) : rr(x - w / 2 - g, y - h / 2 - g, w + g * 2, h + g * 2, 6);
+  A(n, shape(8), frame, { shade: .5, off: [-3, -3] }); const d = path(shape(0)); n.fill(d, n.grad([[0, glass[0]], [1, glass[1]]], y - h / 2, y + h / 2));
+  n.clip(d, () => { inside?.(); n.fill(path(box(x - w / 2, y - h / 2, w, 9)), '#3b4a78', .22); n.fill(path(pts([[x - w * .5, y + h * .2], [x - w * .06, y - h / 2], [x + w * .14, y - h / 2], [x - w * .5, y + h * .48]])), '#ffffff', .34); });
+  n.line(d, ink(frame), 2.2); if (cross) { for (const q of [[[x, y - h / 2], [x, y + h / 2]], [[x - w / 2, y], [x + w / 2, y]]]) { n.line(path(pts(q), false), ink(frame), 7); n.line(path(pts(q), false), frame, 4); } }
+  if (sill) A(n, rr(x - w / 2 - 14, y + h / 2 + 6, w + 28, 11, 4), frame, { shade: .6, off: [-3, -4], w: 2.6 });
+}
+export function awning(n, x, y, w, drop, c, k = 8, c2 = '#fffaf2') { // striped cloth, lit from above
+  const s = w / k; n.fill(path(pts([[x + 12, y + drop], [x + w - 10, y + drop], [x + w - 10, y + drop + 30], [x + 12, y + drop + 30]])), '#3b1640', .16);
+  for (let i = 0; i < k; i++) { const f = i % 2 ? c2 : c, a = x + i * s, t = .1 * w; A(n, [{ x: x + t / 2 + (w - t) * i / k, y, c: 1 }, { x: x + t / 2 + (w - t) * (i + 1) / k, y, c: 1 }, { x: a + s, y: y + drop, c: 1 }, { x: a + s * .86, y: y + drop + 13 }, { x: a + s / 2, y: y + drop + 19 }, { x: a + s * .14, y: y + drop + 13 }, { x: a, y: y + drop, c: 1 }], f, { shade: .7, off: [-3, -9], w: 2.6 }); }
+  n.fill(path(pts([[x + .05 * w, y], [x + .95 * w, y], [x + .96 * w, y + 7], [x + .04 * w, y + 7]])), '#ffffff', .35); }
+export const lights = (n, a, b, sag, k, cols = ['#ffd24a', '#ff8fb4', '#8fe3da', '#ffffff']) => { const q = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]; n.line(path(pts([...Array(9)].map((_, i) => [...q(i / 8), 1])), false), '#5b3a63', 2); for (let i = 0; i < k; i++) { const [x, y] = q((i + .5) / k), c = cols[i % cols.length]; n.fill(oval(x, y + 7, 11), c, .28); n.fill(oval(x, y + 7, 5.6, 6.6), c); n.line(oval(x, y + 7, 5.6, 6.6), ink(c), 1.6); n.fill(oval(x - 1.8, y + 5, 1.7), '#ffffff'); } };
+
+/* ---------------------------------------------------------------- plants and street things */
+export const GREEN = ['#63bf63', '#7fcf66', '#4fae70', '#8fd45f'];
+export const FLOWER = ['#ff6f9f', '#ffffff', '#ffd24a', '#a684ea', '#ff8a4c'];
+export function leafy(n, x, y, rx, ry, c, k = 9, seed = 5) { // a rounded bunch of leaves with lit top and shaded foot
+  const r = rand(seed), p = puff(0, 0, 1, k, .15, seed).map(q => ({ ...q, x: x + q.x * rx, y: y + q.y * ry })), d = path(p); n.fill(d, c);
+  n.clip(d, () => { n.fill(oval(x + rx * .34, y + ry * .62, rx * 1.05, ry * .72), dusk(c), .72); n.fill(oval(x - rx * .28, y - ry * .46, rx * .74, ry * .46), mix(c, '#fff6b0', .42), .62);
+    for (let i = 0; i < Math.round(rx / 5); i++) { const a = x + (r() * 2 - 1) * rx * .8, b = y + (r() * 2 - 1) * ry * .8, s = 5 + r() * 5; n.fill(brush(pts([[a - s, b - s * .3, 1], [a, b + s * .6, 1], [a + s, b - s * .3, 1]]), 2.6), b < y ? mix(c, '#ffffff', .5) : ink(c), b < y ? .55 : .4); } });
+  n.line(d, ink(c), 3); }
+export function tree(n, x, y, s, kind = 0, seed = 5) { at(n, x, y, s, () => {
+  soft(n, 20, 2, kind === 2 ? 46 : 66, 13, .24);
+  if (kind === 2) { A(n, '-8,0! 8,0! 7,-40! -7,-40!', '#a86b45', { w: 2.8 }); ['#3f9a6b', '#4bab72', '#5cbd7c'].forEach((c, i) => { const b = -26 - i * 48, w = 56 - i * 13; A(n, `0,${b - 84}! ${w * .55},${b - 30} ${w},${b}! ${w * .5},${b + 9} 0,${b + 2} ${-w * .5},${b + 9} ${-w},${b}! ${-w * .55},${b - 30}`, c, { shade: .9, off: [-12, -5] }); H(n, `${-w * .62},${b - 8} ${-w * .4},${b - 34} ${-6},${b - 70} ${-w * .3},${b - 26}`, '#ffffff', .28); }); return; }
+  A(n, '-15,2! -8,-16 -8,-64! 9,-64! 9,-16 17,2! 0,6', '#a86b45', { w: 2.8 }); D(n, '-2,-8 0,-30 -2,-54', '#a86b45', 2.2); n.line(path(P('0,-46 22,-72'), false), ink('#a86b45'), 8); n.line(path(P('0,-46 22,-72'), false), '#a86b45', 4);
+  const c = kind === 1 ? '#ffa9c9' : kind === 3 ? '#8fd45f' : GREEN[seed % 4];
+  if (kind === 3) { leafy(n, 0, -132, 42, 92, c, 11, seed); return; }
+  leafy(n, 34, -92, 40, 34, mix(c, '#3b6b7a', .14), 8, seed + 1); leafy(n, -36, -94, 38, 32, c, 8, seed + 2); leafy(n, 0, -136, 58, 50, c, 10, seed);
+  const r = rand(seed * 31); if (kind === 1 || kind === 4) for (let i = 0; i < 9; i++) { const a = (r() * 2 - 1) * 56, b = -124 + (r() * 2 - 1) * 46; if (kind === 4) { n.fill(oval(a, b, 6.4), '#f0524f'); n.line(oval(a, b, 6.4), ink('#f0524f'), 1.8); n.fill(oval(a - 2, b - 2, 1.8), '#ffffff'); } else bloom(n, a, b, 5.5, '#ffffff', '#ffd24a'); } }); }
+export function bloom(n, x, y, r, c, mid = '#ffd24a') { for (let i = 0; i < 5; i++) { const a = i * 1.2566, o = oval(x + r * .78 * Math.sin(a), y - r * .78 * Math.cos(a), r * .6); n.line(o, ink(c), 1.7, .7); } for (let i = 0; i < 5; i++) { const a = i * 1.2566; n.fill(oval(x + r * .78 * Math.sin(a), y - r * .78 * Math.cos(a), r * .6), c); } n.fill(oval(x, y, r * .46), mid); }
+export function bush(n, x, y, s, c = 0, flowers, seed = 4) { at(n, x, y, s, () => { soft(n, 10, 0, 62, 10, .2); const g = GREEN[c]; leafy(n, 34, -20, 30, 24, mix(g, '#3b6b7a', .12), 7, seed + 2); leafy(n, -32, -19, 30, 23, g, 7, seed + 3); leafy(n, 0, -29, 38, 32, g, 8, seed); if (flowers) { const r = rand(seed * 17); for (let i = 0; i < 8; i++) bloom(n, (r() * 2 - 1) * 50, -24 + (r() * 2 - 1) * 20, 6.4, flowers, flowers === '#ffd24a' ? '#ff8a4c' : '#ffd24a'); } }); }
+export function patch(n, x, y, w, h, k, cols, seed = 9) { const r = rand(seed), l = [...Array(k)].map(() => { const a = r() * 6.283, q = Math.sqrt(r()); return [x + Math.cos(a) * q * w, y + Math.sin(a) * q * h, r()]; }).sort((a, b) => a[1] - b[1]); for (const [a, b, q] of l) { n.line(path(pts([[a, b + 11, 1], [a + 1, b, 1]]), false), '#3f8f55', 2.4); n.fill(brush(pts([[a, b + 10, 1], [a - 6, b + 5, 1], [a - 8, b, 1]]), 3.4, 'end'), '#3f8f55'); bloom(n, a, b, 5 + q * 2.4, cols[Math.floor(q * 97) % cols.length]); } }
+export const tuft = (n, x, y, s = 1, c = '#4f9f55') => { for (const [a, b] of [[-7, -10], [0, -15], [7, -11]]) n.fill(brush(pts([[x, y, 1], [x + a * .4 * s, y + b * .6 * s, 1], [x + a * s, y + b * s, 1]]), 3.2 * s, 'end'), c); };
+export function fence(n, list, h = 34, c = '#fffaf2') { for (let j = 0; j < list.length - 1; j++) { const [a, b] = list[j], [X, Y] = list[j + 1], l = Math.hypot(X - a, Y - b), k = Math.max(1, Math.round(l / 19)); for (const q of [.34, .7]) { const d = path(pts([[a, b - h * q], [X, Y - h * q]]), false); n.line(d, ink(c), 7.5); n.line(d, shady(c), 4.4); } for (let i = 0; i <= k; i++) { const x = a + (X - a) * i / k, y = b + (Y - b) * i / k; A(n, pts([[x - 5, y], [x - 5, y - h + 5], [x, y - h - 3], [x + 5, y - h + 5], [x + 5, y]]), c, { w: 2.2, off: [-2.6, -2], shade: .8 }); } } }
+export function lamp(n, x, y, s = 1) { at(n, x, y, s, () => { soft(n, 14, 1, 24, 6, .25); n.fill(oval(0, -132, 44), '#fff0a8', .25); A(n, '-12,0! -8,-10 -4,-14! -4,-108! 4,-108! 4,-14! 8,-10 12,0!', '#4c5a8a', { w: 2.6, off: [-3, -2] }); A(n, '-14,-108! 14,-108! 19,-146! -19,-146!', '#fff3b8', { w: 2.6, shade: .25 }); H(n, '-11,-114! -6,-114! -8,-142! -14,-142!'); A(n, '-24,-145! 24,-145! 10,-164 0,-170! -10,-164', '#4c5a8a', { w: 2.6 }); n.fill(oval(0, -172, 4), '#ffd24a'); }); }
+export function bench(n, x, y, s = 1, c = '#ff8a6b') { at(n, x, y, s, () => { soft(n, 8, 2, 56, 8, .22); for (const q of [-38, 38]) A(n, box(q - 4, -50, 8, 50), '#6d5a78', { w: 2.2, off: [-3, -2] }); for (const q of [-52, -38]) A(n, rr(-50, q, 100, 11, 4), c, { w: 2.4, off: [-3, -4] }); A(n, rr(-54, -23, 108, 12, 5), mix(c, '#ffffff', .16), { w: 2.4, off: [-3, -4] }); }); }
+// real clothes from the closet on a dress form
+export function form(n, x, y, s, art, col, o = {}) { at(n, x, y, s, () => { const fit = makeFit('teen'); A(n, '-5,150! 5,150! 5,390! -5,390!', '#a0673f', { w: 5 }); A(n, rr(-50, 380, 100, 18, 8), '#a0673f', { w: 5 }); A(n, '0,-42 13,-38 14,-10 46,8 42,50 30,128 0,140 -30,128 -42,50 -46,8 -14,-10 -13,-38', '#f6dcc4', { w: 4 }); A(n, ring(0, -46, 15, 9), '#ffd24a', { w: 4 }); paint(n, art.main, fit.body, col, { w: 4 }); if (art.sleeve && o.sleeve !== 0) for (const q of [-1, 1]) paint(n, art.sleeve, fit.arm(q, 'rest'), col, { w: 4 }); }); }
+
+
+/* ---------------------------------------------------------------- rooms, cloth and sky */
+export const GOLDEN = '#ffd24a', CREAMY = '#fff9ee';
+export function skyFill(n, x, y, w, h, stops) { n.fill(path(box(x, y, w, h)), n.grad(stops, y, y + h)); }
+export const cloud = (n, x, y, s, c = '#ffffff') => at(n, x, y, s, () => { const d = path(pts([[-96, 22, 1], [-112, 2, 1], [-92, -18, 1], [-62, -18, 1], [-44, -48, 1], [-4, -56, 1], [28, -36, 1], [58, -42, 1], [86, -20, 1], [110, -6, 1], [104, 18, 1], [60, 28, 1], [0, 26, 1], [-54, 30, 1]])), q = c === '#ffffff' ? '#7f9fd0' : ink(c); n.fill(d, c); n.clip(d, () => { n.fill(oval(20, 34, 130, 30), mix(c, q, .32), .8); n.fill(oval(44, -4, 40, 22), mix(c, q, .2), .6); }); n.line(d, q, 3); });
+// rolling ground: a band from a list of points down to y, with a lit brow
+export function ground(n, list, y, c, o = {}) { const top = list.map(([a, b]) => ({ x: a, y: b })), d = path([{ x: list[0][0], y, c: 1 }, { ...top[0], c: 1 }, ...top.slice(1, -1), { ...top[top.length - 1], c: 1 }, { x: list[list.length - 1][0], y, c: 1 }]), t = Math.min(...list.map(q => q[1])); n.fill(d, n.grad([[0, mix(c, '#fff6b0', .22)], [.35, c], [1, mix(c, '#2f7f7a', .2)]], t, y)); n.line(path(top.map(q => ({ ...q, y: q.y + 8 })), false), '#ffffff', 6, .34); n.line(path(top, false), ink(c), o.w || 3); }
+// hanging cloth in folds
+export function drape(n, x, y, w, h, c, k = 6, { trim, hem = 14 } = {}) { const s = w / k, low = []; for (let i = k - 1; i >= 0; i--) low.push({ x: x + (i + .5) * s, y: y + h + hem * .5 }, { x: x + i * s, y: y + h - hem * .5, c: 1 }); const d = path([{ x, y, c: 1 }, { x: x + w, y, c: 1 }, { x: x + w, y: y + h - hem * .5, c: 1 }, ...low]); n.fill(d, c);
+  n.clip(d, () => { for (let i = 0; i < k; i++) { const a = x + i * s; n.fill(path(box(a + s * .62, y, s * .38, h + hem)), dusk(c), .5); n.fill(path(box(a + s * .16, y, s * .17, h + hem)), '#ffffff', .2); } for (let i = 1; i < k; i++) n.line(path(pts([[x + i * s, y], [x + i * s, y + h]]), false), ink(c), 2.6, .7); if (trim) { const q = path([{ x: x + w, y: y + h - hem * .5 - 15, c: 1 }, ...low.map(p => ({ ...p, y: p.y - 15 }))], false); n.line(q, ink(trim), 13, .7); n.line(q, trim, 9); } n.fill(path(box(x, y, w, 20)), '#3b1640', .2); }); n.line(d, ink(c), 3.2); }
+// a curtain held back to one side. s: 1 gathers to the right, -1 to the left
+export function tied(n, x, y, w, h, c, s = 1, { trim = GOLDEN, tie = .6, pat } = {}) { const X = q => x + s * q, l = [[0, 0], [w, 0], [w, h], [w * .46, h], [w * .56, h * (tie + .12), 1], [w * .5, h * (tie - .04), 1], [w * .3, h * .36, 1]], d = path(pts(l.map(([a, b, q]) => [X(a), y + b, q]))); n.fill(d, c); if (pat) n.fill(d, n.pat(pat, mix(c, '#ffffff', .5), c));
+  n.clip(d, () => { for (const q of [.22, .5, .78]) { const a = path(pts([[X(w * q), y, 1], [X(w * (.34 + q * .62)), y + h * tie * .62, 1], [X(w * (.52 + q * .46)), y + h * tie, 1], [X(w * (.46 + q * .52)), y + h, 1]]), false); n.line(a, dusk(c), w * .11, .6); n.line(a, ink(c), 2.6, .7); n.line(path(pts([[X(w * q - w * .1), y, 1], [X(w * (.27 + q * .62)), y + h * tie * .62, 1], [X(w * (.49 + q * .46)), y + h * tie * .94, 1]]), false), '#ffffff', w * .05, .24); } n.fill(path(box(Math.min(X(0), X(w)), y, w, 18)), '#3b1640', .2); }); n.line(d, ink(c), 3.2);
+  A(n, pts([[X(w * .48), y + h * tie - 10], [X(w + 5), y + h * tie - 22], [X(w + 5), y + h * tie + 2], [X(w * .5), y + h * tie + 12]]), trim, { w: 2.8 }); }
+// a row of scalloped swags
+export function swags(n, x, y, w, drop, c, k = 5, { trim } = {}) { const s = w / k; for (let i = 0; i < k; i++) { const a = x + i * s, f = (q, v) => [{ x: a, y, c: 1 }, { x: a + s, y, c: 1 }, { x: a + s, y: y + drop * .42 * v, c: 1 }, { x: a + s * .78, y: y + drop * .88 * q }, { x: a + s * .5, y: y + drop * q }, { x: a + s * .22, y: y + drop * .88 * q }, { x: a, y: y + drop * .42 * v, c: 1 }]; A(n, f(1, 1), c, { off: [-5, -12] }); if (trim) { const q = path(f(1, 1).slice(2), false); n.line(q, ink(trim), 11, .8); n.line(q, trim, 7); } for (const q of [.34, .58, .8]) n.line(path(pts([[a + s * .06, y + drop * .3 * q, 1], [a + s * .3, y + drop * .82 * q, 1], [a + s * .5, y + drop * .9 * q, 1], [a + s * .7, y + drop * .82 * q, 1], [a + s * .94, y + drop * .3 * q, 1]]), false), ink(c), 2.4, .5); H(n, pts([[a + s * .2, y + drop * .2, 1], [a + s * .5, y + drop * .36, 1], [a + s * .8, y + drop * .2, 1], [a + s * .5, y + drop * .26, 1]]), '#ffffff', .25); } }
+// floor boards or paving: rows of blocks that get taller towards us
+export function boards(n, x0, x1, y, rows, c, { len = 260, seed = 5, tint = .09, grain = 1, line = .62 } = {}) { const r = rand(seed); let b = y; for (const H1 of rows) { let a = x0 - r() * len; while (a < x1) { const w = len * (.7 + r() * .6), q = r(), f = q > .66 ? mix(c, '#ffffff', tint * 1.4) : q < .33 ? mix(c, '#7a3f5c', tint) : c; n.fill(path(box(a, b, w, H1)), f); n.fill(path(box(a + 3, b + 3, w - 6, 5)), '#ffffff', .22); n.fill(path(box(a + 3, b + H1 - 8, w - 3, 8)), dusk(c), .32); if (grain) for (let i = 0; i < 2; i++) { const u = a + w * (.1 + r() * .5), v = b + H1 * (.3 + r() * .4); n.line(path(pts([[u, v, 1], [u + w * .12, v - 3, 1], [u + w * .26, v + 1, 1]]), false), ink(c), 2, .26); } n.line(path(pts([[a + w, b], [a + w, b + H1]]), false), ink(c), 2.4, line); a += w; } n.line(path(pts([[x0, b + H1], [x1, b + H1]]), false), ink(c), 2.6, line); b += H1; } return b; }
+export const rowsTo = (y, end, h = 76, grow = 0) => { const l = []; while (y < end) { l.push(h); y += h; h += grow; } return l; };
+// a raised or sunken panel on a wall
+export const panel = (n, x, y, w, h, c) => { const d = path(rr(x, y, w, h, 8)); n.fill(d, mix(c, '#ffffff', .12)); n.clip(d, () => { n.fill(path(box(x, y, w, 7)), dusk(c), .7); n.fill(path(box(x, y, 6, h)), dusk(c), .55); n.fill(path(box(x, y + h - 6, w, 6)), '#ffffff', .5); }); n.line(d, ink(c), 2.4, .7); };
+export const rail = (n, x, y, w, h, c) => { A(n, box(x, y, w, h), c, { shade: 0, w: 3 }); n.fill(path(box(x, y + 3, w, h * .26)), '#ffffff', .55); n.fill(path(box(x, y + h * .66, w, h * .34)), dusk(c), .6); };
+export function picture(n, x, y, w, h, c, f, glass = '#e9fbff') { soft(n, x + w / 2 + 8, y + h + 6, w * .5, 8, .16); A(n, rr(x, y, w, h, 6), c, { off: [-4, -4] }); const d = path(box(x + 13, y + 13, w - 26, h - 26)); n.fill(d, glass); n.clip(d, () => { f?.(); n.fill(path(box(x + 13, y + 13, w - 26, 7)), '#3b1640', .18); }); n.line(d, ink(c), 2.4); }
+export const bulb = (n, x, y, r = 8, c = '#fff3b8') => { n.fill(oval(x, y, r * 1.9), c, .24); n.fill(oval(x, y, r), c); n.line(oval(x, y, r), ink(GOLDEN), 2.2); n.fill(oval(x - r * .3, y - r * .35, r * .3), '#ffffff'); };
+export function bunting(n, a, b, sag, k, cols = ['#ff6f9f', GOLDEN, '#6fdcd0', '#a684ea'], s = 1) { const q = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]; for (let i = 0; i < k; i++) { const [x, y] = q((i + .5) / k), c = cols[i % cols.length]; A(n, pts([[x - 25 * s, y], [x + 25 * s, y], [x, y + 48 * s]]), c, { off: [-4, -4], w: 2.8 }); } n.line(path(pts([...Array(13)].map((_, i) => [...q(i / 12), 1])), false), '#5b3a63', 3.4); }
+export function rug(n, x, y, rx, ry, cols) { n.fill(oval(x + 10, y + 12, rx, ry), '#3b1640', .18); n.fill(oval(x, y + 7, rx, ry), dusk(cols[0])); n.line(oval(x, y + 7, rx, ry), ink(cols[0]), 3); cols.forEach((c, i) => { const k = 1 - i * .15, d = oval(x, y, rx * k, ry * k); n.fill(d, c); n.line(d, ink(c), i ? 2.4 : 3, i ? .7 : 1); }); const r = rand(5); n.clip(oval(x, y, rx, ry), () => { for (let i = 0; i < 90; i++) { const a = r() * 6.28, k = Math.sqrt(r()) * .96, u = x + rx * k * Math.cos(a), v = y + ry * k * Math.sin(a); n.line(path(pts([[u - 7, v], [u + 7, v + 1]]), false), i % 2 ? '#ffffff' : '#3b1640', 2.6, i % 2 ? .4 : .13); } n.fill(oval(x + rx * .3, y + ry * .75, rx, ry * .55), '#6a3f8f', .1); }); }
+export const jar = (n, x, y, s, c, lid = '#fff6e6') => at(n, x, y, s, () => { A(n, rr(-20, -46, 40, 46, 9), c, { w: 2.6, off: [-5, -3] }); H(n, rr(-13, -38, 7, 26, 3), '#ffffff', .6); A(n, rr(-16, -58, 32, 14, 4), lid, { w: 2.6, off: [-3, -3] }); });
+export const parcel = (n, x, y, w, h, c, d) => { soft(n, x + w / 2 + 6, y, w * .58, 7, .2); A(n, box(x, y - h, w, h), c, { w: 2.8, off: [-5, -4] }); A(n, box(x + w * .4, y - h, w * .2, h), d, { w: 2, shade: .4, off: [-3, 0] }); for (const s of [-1, 1]) A(n, `${x + w / 2},${y - h}! ${x + w / 2 + s * w * .2},${y - h - w * .3} ${x + w / 2 + s * w * .42},${y - h - w * .22} ${x + w / 2 + s * w * .3},${y - h}`, d, { w: 2.4, off: [-3, -3] }); };

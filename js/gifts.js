@@ -5,6 +5,7 @@ import { Pen, oval, puff, path, PATTERNS } from './art/rig.js';
 import { tile } from './art/figure.js';
 import { stuff } from './world.js';
 import { version, CAT } from './catalog.js';
+import { giftroom, counter, plank } from './shops.js';
 import { h, btn, later, dpr } from './dom.js';
 import { play, clap } from './sound.js';
 
@@ -22,18 +23,19 @@ function present(x, p, open) {
   parts([['#fff9ee', oval2(200, 306, 50, 46)]]); x.save(); x.translate(200, 306); w.tag?.(x); x.restore(); }
 const oval2 = (cx, cy, rx, ry) => Array.from({ length: 10 }, (_, i) => ({ x: cx + rx * Math.cos(i * .6283), y: cy + ry * Math.sin(i * .6283) }));
 const TILL = { a: '#ff6f9f', b: '#fff1c9' }, tillArt = [['m', '-110,0! -124,-96! 124,-96! 110,0!'], ['t', '-92,-16! -98,-80! 98,-80! 92,-16!'], ...[-60, -20, 20, 60].flatMap((q, i) => [[['#6fdcd0', '#ffd24a', '#a684ea', '#ff8a4c'][i], oval2(q, -62, 14, 12)], [['#ffd24a', '#a684ea', '#ff6f9f', '#6fdcd0'][i], oval2(q, -33, 14, 12)]]), ['m', '-76,-96! -60,-170! 60,-170! 76,-96!'], ['#c9f0ef', '-52,-108! -42,-156! 42,-156! 52,-108!'], ['#ff6f9f', '0,-116! -18,-134 -9,-148 0,-140! 9,-148 18,-134!']];
-const paint = (w, H, W, f) => { const c = h('canvas', {}); later(c, () => { const k = dpr() * w / W; c.width = Math.ceil(w * dpr()); c.height = Math.ceil(H * dpr()); c.style.width = w + 'px'; c.style.height = H + 'px'; const x = c.getContext('2d'); x.scale(k, k); f(x); }); return c; };
+const paint = (w, H, W, f) => { const c = h('canvas', { width: Math.ceil(w * dpr()), height: Math.ceil(H * dpr()), style: `width:${w}px;height:${H}px` }); later(c, () => { const k = dpr() * w / W; const x = c.getContext('2d'); x.scale(k, k); f(x); }); return c; };
 
 export function gifts(app) {
-  const S = app.state(), all = [...loaded.values()].reverse(), shelf = h('div', { class: 'gifts' }), size = Math.min(all.length < 3 ? 400 : 300, innerWidth * .42);
-  const fill = () => shelf.replaceChildren(...all.map(p => h('button', { type: 'button', class: 'pack' + (S.packs[p.id] ? ' mine' : ''), 'data-pack': p.id, 'aria-label': S.packs[p.id] ? 'Look in this pack again' : 'A wrapped pack', onclick: () => S.packs[p.id] ? inside(p) : buy(p) }, paint(size, size, 400, x => present(x, p, !!S.packs[p.id])))));
+  const S = app.state(), all = [...loaded.values()].reverse(), shelf = h('div', { class: 'gifts' }), size = Math.min(all.length < 3 ? 400 : 300, innerWidth * .46, innerHeight * .46);
+  const fill = () => shelf.replaceChildren(...all.map(p => h('button', { type: 'button', class: 'pack' + (S.packs[p.id] ? ' mine' : ''), 'data-pack': p.id, 'aria-label': S.packs[p.id] ? 'Look in this pack again' : 'A wrapped pack', onclick: () => S.packs[p.id] ? inside(p) : buy(p) }, paint(size, size, 400, x => present(x, p, !!S.packs[p.id])), paint(size + 40, 62, size + 40, x => plank(x, size + 40, 62)))));
   function buy(p) {
-    play('pop'); const big = Math.min(430, innerWidth * .8, innerHeight * .5), box = h('button', { type: 'button', class: 'present', 'aria-label': 'The present' }, paint(big, big, 400, x => present(x, p))), till = h('button', { type: 'button', class: 'till', 'aria-label': 'Ring it up' }, paint(260, 190, 260, x => { x.translate(130, 182); stuff(new Pen(x), tillArt, TILL, 3); })), paper = h('i', { class: 'receipt' });
-    const out = app.over('buying', 'Your present', box, h('div', { class: 'desk' }, paper, till), btn('close', 'Not now', () => { play('tap'); out.remove(); }, 'x')); out.prepend(h('div', { class: 'valance' })); let paid = false;
+    play('pop'); const big = Math.min(430, innerWidth * .52, innerHeight * .54), tw = Math.min(270, innerWidth * .38), box = h('button', { type: 'button', class: 'present', 'aria-label': 'The present' }, paint(big, big, 400, x => present(x, p))), till = h('button', { type: 'button', class: 'till', 'aria-label': 'Ring it up' }, paint(tw, tw * 190 / 260, 260, x => { x.translate(130, 182); stuff(new Pen(x), tillArt, TILL, 3); })), paper = h('i', { class: 'receipt' });
+    const out = app.over('buying', 'Your present', h('div', { class: 'countertop' }, box, h('div', { class: 'desk' }, paper, till)), btn('close', 'Not now', () => { play('tap'); out.remove(); }, 'x')); const wall = h('canvas', { class: 'back' }); out.prepend(wall); { const k = dpr(), r = out.getBoundingClientRect(); wall.width = r.width * k; wall.height = r.height * k; const x = wall.getContext('2d'); x.scale(k, k); counter(x, r.width, r.height, out.querySelector('.countertop').getBoundingClientRect().bottom - r.top - 30); } let paid = false;
     till.onclick = () => { if (paid) return; paid = true; play('bell'); paper.classList.add('go'); till.classList.add('rung'); S.packs[p.id] = 1; addPack(p, true); app.store.flush(); setTimeout(() => box.classList.add('ready'), 500); };
     box.onclick = () => { if (!paid) { play('tap'); till.classList.remove('hey'); void till.offsetWidth; return till.classList.add('hey'); } box.classList.add('undo'); play('surprise'); clap(); setTimeout(() => { out.remove(); fill(); inside(p, true); }, app.calm.matches ? 0 : 420); }; }
   function inside(p, first) {
     if (!first) play('pop'); const items = contents(p), w = Math.min(items.length > 12 ? 160 : 190, innerWidth * (items.length > 12 ? .2 : .27));
     const out = app.over('opened', 'What is in the pack', h('div', { class: 'loot' }, items.map((it, i) => h('button', { type: 'button', style: `animation-delay:${first ? i * 70 : 0}ms`, class: first ? 'out' : '', 'data-loot': it.cat || it.place || 'bg', 'aria-label': it.cat ? 'Try this on' : it.place ? 'Go and play with this' : 'Take a photo here', onclick: () => { play('pop'); out.remove(); it.cat ? app.wear(it.cat) : it.place ? app.again(it.place) : app.pose(); } }, paint(w, w, 200, x => draw(x, it))))), btn('check', 'Done', () => { play('tap'); out.remove(); }, 'x yes')); if (first) app.burst(out, 1); }
-  app.root.append(h('div', { class: 'valance' }), h('div', { class: 'top' }, btn('map', 'Back to the map', () => { play('tap'); app.town(); })), shelf); fill(); return { refresh: fill };
+  const room = h('canvas', { class: 'back' }), paintRoom = () => { const d = dpr(), r = app.root.getBoundingClientRect(); if (!r.width) return; room.width = r.width * d; room.height = r.height * d; const x = room.getContext('2d'); x.scale(d, d); giftroom(x, r.width, r.height); }, ro = new ResizeObserver(paintRoom);
+  app.root.append(room, h('div', { class: 'top' }, btn('map', 'Back to the map', () => { play('tap'); app.town(); })), shelf); paintRoom(); ro.observe(app.root); fill(); return { refresh: fill, end: () => ro.disconnect() };
 }

@@ -1,12 +1,13 @@
 // Ribbon Row: the street, the closet, the photo spot, the look book and the album.
 import { CATS, CAT, PAINTS, HAIR_PAINTS, SKINS, PATTERN_IDS, shelf, version, surprise, tidy } from './catalog.js';
 import { PATTERNS, Pen, path, P } from './art/rig.js';
-import { figure, measure, tile, POSES } from './art/figure.js';
+import { figure, halves, lock, measure, tile, POSES } from './art/figure.js';
 import { BACKDROPS } from './backdrops.js';
-import { MAP } from './world.js';
+import { MAP, MOVING, PUFFS, SPARKS } from './town.js';
 import { scene } from './scene.js';
 import { loadPacks, loaded, own } from './packs.js';
 import { gifts } from './gifts.js';
+import { shopfront, streetSky, dressing } from './shops.js';
 import { Store, newId } from './store.js';
 import { h, icon, btn, grid, later, dpr } from './dom.js';
 import { play, sound, mute } from './sound.js';
@@ -36,13 +37,21 @@ const app = { root, store, calm, over, runs: 0, state: () => S, town: () => show
 function visit(place) { store.flush(); document.querySelectorAll('.over').forEach(e => e.remove()); screen?.end?.(); screen = null; root.replaceChildren(); root.dataset.screen = 'scene'; screen = scene(app, place); }
 const topBar = (...first) => h('header', { class: 'bar' }, fromHub && btn('hub', 'Back to the arcade', () => { store.flush().then(() => location.assign(HUB_URL)); }), ...first, h('h1', {}, 'Ribbon Row'), h('span', { class: 'gap' }), btn('book', 'Look book', () => book()), btn('album', 'Photo album', () => album()), btn(sound.muted ? 'quiet' : 'loud', 'Sound', e => { mute(!sound.muted); e.currentTarget.replaceChildren(icon(sound.muted ? 'quiet' : 'loud')); play('tap'); }), gear());
 const NAMES = { shop: 'The dressing-up shop', show: 'The fashion show', room: 'The sleepover room', cafe: 'The street cafe', gifts: 'The gift shop' };
+// The land and the buildings are painted once for a screen size and kept off screen, so coming back to the map is quick
+let kept = { key: '' };
 function town() {
-  closet.from = null; const back = h('canvas', { class: 'back' }), land = h('div', { class: 'world' }), view = h('div', { class: 'view' }, back, land); let was = '';
-  const draw = force => { const r = view.getBoundingClientRect(), size = r.width + 'x' + r.height; if (!r.width || force !== true && size === was) return; was = size; const d = dpr(), K = Math.min(r.width / 1600, r.height / 1150), OX = (r.width - 1600 * K) / 2, OY = (r.height - 1150 * K) / 2 - 10 * K; back.width = r.width * d; back.height = r.height * d; const x = back.getContext('2d'); x.setTransform(d * K, 0, 0, d * K, d * OX, d * OY); MAP.draw(x);
-    land.style.transform = `translate(${OX}px,${OY}px) scale(${K})`; land.replaceChildren(...Object.entries(MAP.places).filter(([id]) => id !== 'gifts' || loaded.size).map(([id, m]) => { const k = Math.min(3, K * d), c = h('canvas', { width: Math.ceil(480 * k), height: Math.ceil(500 * k) }), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 230 * k, 430 * k); g.fillStyle = 'rgba(50,90,50,.25)'; g.beginPath(); g.ellipse(0, 0, 210, 26, 0, 0, 7); g.fill(); m.draw(g);
-      // up to three of the people who are there stand outside
-      const who = (S.scenes[id]?.cast || []).map(q => S.people.find(p => p.id === q.p)).filter(Boolean).slice(0, 3); who.forEach((p, i) => { const f = measure(p.look); g.save(); g.translate((i - (who.length - 1) / 2) * 92, 40); g.scale(.2, .2); g.translate(0, -f.foot); figure(g, p.look, {}); g.restore(); });
-      return h('button', { type: 'button', class: 'spotty', 'data-place': id, 'aria-label': NAMES[id], style: `left:${m.x - 230}px;top:${m.y - 430}px`, onclick: () => { play('pop'); id === 'shop' ? show(street) : id === 'gifts' ? show(gifts, app) : visit(id); } }, c); })); };
+  closet.from = null; const back = h('canvas', { class: 'back' }), land = h('div', { class: 'world town' }), view = h('div', { class: 'view' }, back, land); let was = '';
+  const draw = force => { const r = view.getBoundingClientRect(), size = r.width + 'x' + r.height; if (!r.width || force !== true && size === was) return; was = size; const d = dpr(), K = Math.min(r.width / 1600, r.height / 1190), OX = (r.width - 1600 * K) / 2, OY = (r.height - 1196 * K) / 2; back.width = r.width * d; back.height = r.height * d;
+    // the land and everything that stands still is one picture
+    const key = size + '@' + d; if (kept.key !== key) { const c = h('canvas', { width: back.width, height: back.height }), x = c.getContext('2d'); x.setTransform(d * K, 0, 0, d * K, d * OX, d * OY); MAP.draw(x); kept = { key, land: c }; } back.getContext('2d').drawImage(kept.land, 0, 0);
+    const k = Math.min(3, K * d), pic = (id, w, H, ox, oy, f, more) => { const make = () => h('canvas', { width: Math.ceil(w * k), height: Math.ceil(H * k), style: `width:${w}px;height:${H}px` }), pen = (c, f) => { const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, ox * k, oy * k); f(g); }; if (!kept[id]) pen(kept[id] = make(), f); const c = make(); c.getContext('2d').drawImage(kept[id], 0, 0); if (more) pen(c, more); return c; };
+    const out = new Set(); land.style.transform = `translate(${OX}px,${OY}px) scale(${K})`; land.replaceChildren(...Object.entries(MAP.places).filter(([id]) => id !== 'gifts' || loaded.size).map(([id, m]) => h('button', { type: 'button', class: 'spotty', 'data-place': id, 'aria-label': NAMES[id], style: `left:${m.x - 260 * m.s}px;top:${m.y - 455 * m.s}px;width:${590 * m.s}px;height:${515 * m.s}px`, onclick: () => { play('pop'); id === 'shop' ? show(street) : id === 'gifts' ? show(gifts, app) : visit(id); } }, pic(id, 590 * m.s, 515 * m.s, 260 * m.s, 455 * m.s, g => { g.scale(m.s, m.s); m.draw(g); }))),
+      // up to three of the people who are there wait on the grass beside it. Whoever is nowhere waits by the shop
+      ...Object.entries(MAP.places).filter(([, m]) => m.out).flatMap(([id, m]) => { const busy = new Set(Object.values(S.scenes).flatMap(q => (q.cast || []).map(c => c.p))), who = (id === 'shop' ? S.people.filter(p => !busy.has(p.id)) : (S.scenes[id]?.cast || []).map(q => S.people.find(p => p.id === q.p))).filter(p => p && !out.has(p.id)).slice(0, 3);
+        return who.map((p, i) => { out.add(p.id); const f = measure(p.look), [a, y] = m.out[i], q = .215, w = 110, H = 200, c = h('canvas', { class: 'waits', width: Math.ceil(w * k), height: Math.ceil(H * k), style: `left:${a - w / 2}px;top:${y - H + 12}px;width:${w}px;height:${H}px;z-index:${y}` }), g = c.getContext('2d'); g.scale(k, k); g.fillStyle = 'rgba(50,80,60,.26)'; g.beginPath(); g.ellipse(w / 2 + 7, H - 12, 36, 8, 0, 0, 7); g.fill(); g.translate(w / 2, H - 12); g.scale(q, q); g.translate(0, -f.foot); figure(g, p.look, {}); return c; }); }),
+      // the few small things that move
+      ...MOVING.map(([id, a, b, w, H, f]) => h('div', { class: 'mover ' + id, style: `left:${a - w / 2}px;top:${b - H}px` }, pic(id, w, H, w / 2, H, f))),
+      ...PUFFS.flatMap(([a, b, c]) => [0, 1, 2].map(i => h('i', { class: 'puff ' + c, style: `left:${a}px;top:${b}px;animation-delay:${-i * 1.4}s` }))), ...SPARKS.map(([a, b], i) => h('i', { class: 'glint', style: `left:${a}px;top:${b}px;animation-delay:${-i * .7}s` }))); };
   root.append(view, topBar()); draw(); const ro = new ResizeObserver(draw); ro.observe(view); return { end: () => ro.disconnect(), refresh: () => draw(true) };
 }
 
@@ -50,12 +59,13 @@ function town() {
 function street() {
   closet.from = null; const plus = S.people.length, colors = ['#e5404f', '#2fa79a', '#6c4fc0', '#ffb02e', '#4f8fe0', '#ff6f9f'];
   const go = id => { S.cur = id; play('pop'); store.touch(); show(closet); };
+  const facade = (w, H, c, i, empty) => { const d = dpr(), cv = h('canvas', { class: 'front', width: Math.ceil(w * d), height: Math.ceil(H * d) }); later(cv, () => { const x = cv.getContext('2d'); x.scale(d, d); shopfront(x, w, H, c, i, { empty }); }); return cv; };
   const row = grid({ dir: 'x', cls: 'shops', cell: el => [Math.max(210, Math.min(el.clientWidth / 4.4, el.clientHeight * .44)), el.clientHeight], make: i => {
     const c = colors[i % 6], p = S.people[i], add = i === plus, el = row.el, w = Math.max(210, Math.min(el.clientWidth / 4.4, el.clientHeight * .44)), H = el.clientHeight;
-    const front = h('button', { type: 'button', class: 'shop', style: `--c:${c}`, 'data-person': add ? 'new' : p.id, 'aria-label': add ? 'Somebody new' : 'Style this person' }, h('span', { class: 'sign' }), h('span', { class: 'awning' }), h('span', { class: 'door' }), add ? h('span', { class: 'new' }, icon('plus')) : (() => { const m = measure(p.look), T = H * .9; return card(p.look, w - 8, T, { foot: H * .05, scale: Math.min((w - 8) / 370, T / 840, (T - H * .06) / (m.foot - m.top)) }); })());
+    const front = h('button', { type: 'button', class: 'shop', style: `--c:${c}`, 'data-person': add ? 'new' : p.id, 'aria-label': add ? 'Somebody new' : 'Style this person' }, facade(w, H, c, i, add), add ? h('span', { class: 'new' }, icon('plus')) : (() => { const m = measure(p.look), T = H * .9; return card(p.look, w - 8, T, { foot: H * .05, scale: Math.min((w - 8) / 370, T / 840, (T - H * .06) / (m.foot - m.top)) }); })());
     front.addEventListener('click', () => { if (!add) return go(p.id); const n = { id: newId(), look: surprise(S.people[i % S.people.length].look), at: Date.now() }; n.look.size = CAT.people.items[i % 3]; n.look.skin = SKINS[Math.floor(Math.random() * 12)]; S.people.push(n); play('surprise'); go(n.id); }); return front; } });
   const bar = topBar(btn('map', 'Back to the map', () => { play('tap'); show(town); }));
-  root.append(h('div', { class: 'sky' }), bar, row.el, h('div', { class: 'pavement' })); row.set(plus + 1);
+  const sky = h('canvas', { class: 'back' }); root.append(sky, bar, row.el); { const d = dpr(), w = root.clientWidth, H = root.clientHeight; sky.width = w * d; sky.height = H * d; const x = sky.getContext('2d'); x.scale(d, d); streetSky(x, w, H); } row.set(plus + 1);
   const at = S.people.findIndex(p => p.id === S.cur); if (at > 2) requestAnimationFrame(() => { row.el.scrollLeft = (at - 1) * row.el.scrollWidth / (plus + 1); });
   return { refresh: () => show(street) };
 }
@@ -63,18 +73,20 @@ function street() {
 /* ---------------------------------------------------------------- the closet */
 const undoStacks = new Map();
 function closet() {
-  let p = person(), cat = closet.cat || 'top', list = [], wake = 0, blink = 0;
+  let p = person(), cat = closet.cat || 'top', list = [], wake = 0, blink = 0, part = 'a'; const isHair = id => id === 'bangs' || id === 'back', tabOf = id => isHair(id) ? 'hair' : id;
   const hist = undoStacks.get(p.id) || { back: [], fwd: [] }; undoStacks.set(p.id, hist);
-  const big = h('canvas', { class: 'big', 'aria-label': 'The person you are styling' }), stage = h('div', { class: 'stage' }, h('div', { class: 'rug' }), h('div', { class: 'body' }, big));
-  const paintBig = face => { const r = stage.getBoundingClientRect(); if (!r.width) return; const w = Math.round(r.width), H = Math.round(r.height - parseFloat(getComputedStyle(big.parentNode).bottom) - 6); big.style.width = w + 'px'; big.style.height = H + 'px'; stand(big, p.look, { w, h: H, foot: 16, by: 1.1, face }); };
+  const big = h('canvas', { class: 'big', 'aria-label': 'The person you are styling' }), roomy = h('canvas', { class: 'back' }), stage = h('div', { class: 'stage' }, roomy, h('div', { class: 'body' }, big)); let roomSize = '';
+  const paintRoom = () => { const r = stage.getBoundingClientRect(), d = dpr(), key = r.width + 'x' + r.height; if (!r.width || key === roomSize) return; roomSize = key; roomy.width = Math.round(r.width * d); roomy.height = Math.round(r.height * d); const x = roomy.getContext('2d'); x.scale(d, d); dressing(x, r.width, r.height, parseFloat(getComputedStyle(big.parentNode).bottom) + 24); };
+  const paintBig = face => { paintRoom(); const r = stage.getBoundingClientRect(); if (!r.width) return; const w = Math.round(r.width), H = Math.round(r.height - parseFloat(getComputedStyle(big.parentNode).bottom) - 6); big.style.width = w + 'px'; big.style.height = H + 'px'; stand(big, p.look, { w, h: H, foot: 16, by: 1.1, face }); };
   const HAPPY = [{ mouth: 'grin', closed: true }, { mouth: 'grin', brows: 'up' }, { mouth: 'smile', shy: 1, brows: 'worry', closed: true }, { mouth: 'open', eyes: 'sparkle' }, { mouth: 'grin', closed: 1 }];
   const react = move => { const face = ['eyes', 'brows', 'mouth', 'cheeks'].includes(cat) ? { } : HAPPY[Math.floor(Math.random() * HAPPY.length)]; paintBig(face); const b = big.parentNode; b.className = 'body'; void b.offsetWidth; if (!calm.matches) b.classList.add(move || (face.shy ? 'sway' : ['twirl', 'hop', 'sway'][Math.floor(Math.random() * 3)])); clearTimeout(wake); wake = setTimeout(() => paintBig(), 950); };
   // idle blink: two paints every few seconds, none while she is busy
   const idle = () => { blink = setTimeout(() => { if (!document.hidden && !calm.matches) { paintBig({ closed: true }); setTimeout(() => paintBig(), 130); } idle(); }, 4200 + Math.random() * 3000); };
   const change = (next, move, snd) => { if (same(next, p.look)) return; hist.back.push(p.look); if (hist.back.length > 120) hist.back.shift(); hist.fwd = []; put(next); play(snd || 'pop'); react(move); burst(stage); };
-  const put = look => { p.look = look; p.at = Date.now(); store.touch(); marks(); };
+  const put = look => { const was = p.look; p.look = look; if (isHair(cat) && (!same(was.hair, look.hair) || was.skin !== look.skin || was[other()] !== look[other()])) for (const [, el] of shelfGrid.live) el.again?.(); if (isHair(cat)) sides(); p.at = Date.now(); store.touch(); marks(); };
   const step = (from, to, snd) => { if (!hist[from].length) return; hist[to].push(p.look); put(hist[from].pop()); play(snd); react('hop'); tray(); };
 
+  const other = () => cat === 'back' ? 'bangs' : 'back';
   const undo = btn('undo', 'Undo', () => step('back', 'fwd', 'undo')), redo = btn('redo', 'Redo', () => step('fwd', 'back', 'redo'));
   const heart = btn('heart', 'Save this look', () => { S.looks.unshift({ id: newId(), look: structuredClone(p.look), at: Date.now() }); store.flush(); play('heart'); burst(stage, 1); react('hop'); bookBtn.classList.remove('bump'); void bookBtn.offsetWidth; bookBtn.classList.add('bump'); }, 'love');
   const gift = btn('gift', 'Surprise me', () => { change(surprise(p.look, S.locks), 'twirl', 'surprise'); tray(); }, 'gift'), bookBtn = btn('book', 'Look book', () => book(r => { change(structuredClone(r.look), 'twirl'); tray(); }));
@@ -82,21 +94,23 @@ function closet() {
 
   // the strip of picture buttons
   const strip = h('nav', { class: 'strip', 'aria-label': 'Kinds of things' }), tabs = new Map();
-  for (const c of CATS) { const cv = h('canvas', { width: 144, height: 144 }), b = h('button', { type: 'button', class: 'tab', 'data-cat': c.id, 'aria-label': c.id, onclick: () => { play('tap'); open(c.id); } }, cv, h('span', { class: 'pad' }, icon('locked'))); tabs.set(c.id, b); strip.append(b);
-    later(cv, () => { const x = cv.getContext('2d'); if (c.id === 'people') { x.setTransform(.36, 0, 0, .36, 72, 94); figure(x, { ...S.people[0].look, hat: null }, {}); } else { x.scale(.72, .72); tile(x, c.id, version(c.id, { socks: 0, shoes: 0, dress: 0, wear: 0, back: 0, hat: 0, jacket: 0, bangs: 0, bottom: 0 }[c.id] ?? 0, c.id === 'brows' ? 1 : 0)); } }); }
+  for (const c of CATS) { if (c.id === 'back') continue; const key = tabOf(c.id), cv = h('canvas', { width: 144, height: 144 }), b = h('button', { type: 'button', class: 'tab', 'data-cat': key, 'aria-label': key, onclick: () => { play('tap'); open(key === 'hair' ? closet.side || 'bangs' : key); } }, cv, h('span', { class: 'pad' }, icon('locked'))); tabs.set(key, b); strip.append(b);
+    later(cv, () => { const x = cv.getContext('2d'); if (c.id === 'people') { x.setTransform(.36, 0, 0, .36, 72, 94); figure(x, { ...S.people[0].look, hat: null }, {}); } else if (key === 'hair') { x.scale(.72, .72); tile(x, 'back', { id: 'tails', a: '#f58b4c', b: '#ff6f9f', p: '' }); } else { x.scale(.72, .72); tile(x, c.id, version(c.id, { socks: 0, shoes: 0, dress: 0, wear: 0, back: 0, hat: 0, jacket: 0, bangs: 0, bottom: 0 }[c.id] ?? 0, c.id === 'brows' ? 1 : 0)); } }); }
 
   const pieceOf = id => CAT[id].paint === 'hair' ? { id: p.look[id], ...p.look.hair } : p.look[id];
-  const wearing = v => { const n = pieceOf(cat); return !!n && !!v && n.id === v.id && (n.a || null) === (v.a || null) && (n.b || null) === (v.b || null) && (n.p || '') === (v.p || ''); };
+  const wearing = v => { const n = pieceOf(cat); if (isHair(cat)) return !!v && v.id === n.id; return !!n && !!v && n.id === v.id && (n.a || null) === (v.a || null) && (n.b || null) === (v.b || null) && (n.p || '') === (v.p || ''); };
   const wear = v => { const n = structuredClone(p.look), c = CAT[cat];
     if (v === null) { if (!n[cat]) return; n[cat] = null; return change(n, 'hop', 'off'); }
     if (wearing(v) && c.off) { n[cat] = null; return change(n, 'hop', 'off'); }
-    if (c.paint === 'hair') { n[cat] = v.id; n.hair = { a: v.a, b: v.b, p: v.p }; } else n[cat] = { ...v };
+    if (c.paint === 'hair') n[cat] = v.id; else n[cat] = { ...v };
     if (cat === 'top' || cat === 'bottom') { n.dress = null; if (cat === 'top' && !n.bottom) n.bottom = version('bottom', 1, 0); }
     change(n); tray(); };
+  // her own head, close up. Front hair fills the tile, back hair is seen from further off
+  const portrait = (cv, look, side) => { const x = cv.getContext('2d'), w = cv.width, q = { ...look, hat: null, wear: null, hold: null, size: 'child' }, s = w / (side === 'back' ? 540 : 344), mid = measure({ ...q, bangs: 'sleek', back: 'short' }).top + 152; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, cv.height); x.setTransform(s, 0, 0, s, w / 2, cv.height * (side === 'back' ? .43 : .57) - mid * s); figure(x, q, {}); };
   const size = el => { const w = el.clientWidth, n = w > 760 ? 4 : w > 380 ? 3 : w > 230 ? 3 : 2; return [Math.floor(w / n), Math.floor(w / n)]; };
   const shelfGrid = grid({ cell: size, make: i => {
     const v = list[i], b = h('button', { type: 'button', class: 'tile', 'data-i': i, 'aria-label': v === null ? 'Take it off' : v.size ? v.size : v.id }), px = Math.min(340, Math.round((size(shelfGrid.el)[0] - 12) * dpr())); b.v = v;
-    if (v === null) { b.append(icon('off')); b.classList.add('none'); } else { const cv = h('canvas', { width: px, height: px }); b.append(cv); later(b, () => { const x = cv.getContext('2d'); if (v.size) { const q = { ...p.look, size: v.size, hat: null, wear: null, hold: null }, m = measure(q), s = px * .94 / 760; x.setTransform(s, 0, 0, s, px / 2, px * .97 - s * m.foot); figure(x, q, {}); } else { x.scale(px / 200, px / 200); tile(x, cat, v); } }); }
+    if (v === null) { b.append(icon('off')); b.classList.add('none'); } else { const cv = h('canvas', { width: px, height: px }); b.append(cv); later(b, () => { const x = cv.getContext('2d'); if (v.size) { const q = { ...p.look, size: v.size, hat: null, wear: null, hold: null }, m = measure(q), s = px * .94 / 760; x.setTransform(s, 0, 0, s, px / 2, px * .97 - s * m.foot); figure(x, q, {}); } else if (isHair(cat)) portrait(cv, { ...p.look, [cat]: v.id }, cat); else { x.scale(px / 200, px / 200); tile(x, cat, v); } }); if (isHair(cat)) b.again = () => later(b, () => portrait(cv, { ...p.look, [cat]: v.id }, cat)); }
     b.classList.toggle('on', isOn(v)); b.addEventListener('click', () => { if (v?.size) { if (v.size !== p.look.size) { const n = structuredClone(p.look); n.size = v.size; change(n, 'hop'); } } else wear(v); }); return b; } });
   const isOn = v => v === null ? !p.look[cat] : v.size ? v.size === p.look.size : wearing(v);
   const marks = () => { for (const [, el] of shelfGrid.live) { const on = isOn(el.v); if (el.classList.contains('on') !== on) el.classList.toggle('on', on); } undo.disabled = !hist.back.length; redo.disabled = !hist.fwd.length; };
@@ -107,23 +121,29 @@ function closet() {
   const tray = () => {
     const c = CAT[cat], kind = c.paint, now = cat === 'people' ? { a: p.look.skin } : pieceOf(cat), colors = kind === 'skin' ? SKINS : kind === 'hair' ? HAIR_PAINTS : PAINTS;
     const set = (key, val) => { const n = structuredClone(p.look); if (kind === 'skin') n.skin = val; else if (kind === 'hair') { if (key === 'a' && n.hair.b === n.hair.a) n.hair.b = val; n.hair[key] = val; } else { if (!n[cat]) n[cat] = version(cat, 0, 0); if (kind === 'eyes' && key === 'a') n[cat].b = val; n[cat][key] = val; if (cat === 'top' || cat === 'bottom') n.dress = null; } change(n, 'hop', 'paint'); tray(); };
-    const rowOf = (key, usable) => h('div', { class: 'paints' + (usable ? '' : ' rest'), 'data-row': key }, h('span', { class: 'pot', style: `--c:${now?.[key] || (key === 'a' ? '#d9c3d6' : '#f1e6ef')}` }, pot(key)), h('div', { class: 'sws' }, colors.map(v => { const s = swatch(v, usable && now?.[key] === v, usable ? () => set(key, v) : null, key === 'a' ? 'Main colour' : 'Trim colour'); if (!usable) s.disabled = true; return s; })));
-    const pats = kind === 'all' || kind === 'hair';
-    trayEl.replaceChildren(rowOf('a', true), rowOf('b', ['all', 'two', 'hair', 'eyes'].includes(kind)), h('div', { class: 'pats' + (pats ? '' : ' rest'), 'data-row': 'p' }, PATTERN_IDS.map(id => { const b = h('button', { type: 'button', class: 'pt' + (pats && (now?.p || '') === id ? ' on' : ''), 'data-p': id || 'plain', 'aria-label': 'Pattern ' + (id || 'plain'), onclick: () => set('p', id) }, patTile(id, now?.a || '#d9c3d6', now?.b || '#ffffff')); b.disabled = !pats; return b; })));
+    // one set of colours. The big pictures on the left say what it paints, each with the colour it has now
+    const parts = ['a', ...(['all', 'two', 'hair', 'eyes'].includes(kind) ? ['b'] : []), ...(['all', 'hair'].includes(kind) ? ['p'] : [])]; if (!parts.includes(part)) part = 'a';
+    const names = { a: kind === 'hair' ? 'Hair colour' : 'Main colour', b: kind === 'hair' ? 'Tips colour' : 'Trim colour', p: 'Pattern' }, A = now?.a || '#d9c3d6', B = now?.b || '#ffffff';
+    const pick = key => h('button', { type: 'button', class: 'part' + (part === key ? ' on' : ''), 'data-part': key, 'aria-label': names[key], 'aria-pressed': part === key, onclick: () => { if (part === key) return; part = key; play('tap'); tray(); } }, key === 'p' ? patTile(now?.p || 'hearts', A, B) : pot(key), key === 'p' ? null : h('span', { class: 'dab', style: `--c:${now?.[key] || '#f1e6ef'}` }));
+    trayEl.replaceChildren(h('div', { class: 'parts' }, parts.map(pick)), part === 'p' ? h('div', { class: 'panel pats', 'data-row': 'p' }, PATTERN_IDS.map(id => h('button', { type: 'button', class: 'pt' + ((now?.p || '') === id ? ' on' : ''), 'data-p': id || 'plain', 'aria-label': 'Pattern ' + (id || 'plain'), onclick: () => set('p', id) }, patTile(id, A, B))))
+      : h('div', { class: 'panel sws', 'data-row': part }, colors.map(v => swatch(v, now?.[part] === v, () => set(part, v), names[part]))));
   };
-  // a little shirt showing which part each row paints
+  // a little picture with only the part it paints in colour
   const pot = key => { const cv = h('canvas', { width: 100, height: 100 }), x = cv.getContext('2d'); x.setTransform(.5, 0, 0, .5, 0, 0); const on = (kind => key)(), n = pieceOf(cat === 'people' ? 'top' : cat) || {}; if (cat === 'people') { x.setTransform(.62, 0, 0, .62, 50, 82); figure(x, { ...p.look, hat: null, wear: null, hold: null }, {}); return cv; }
-    const v = { ...(n.id ? n : version(cat, 0, 0)) }; if (['mouth', 'brows'].includes(cat)) { tile(x, cat, v); return cv; } const dim = '#efe4ec'; if (on === 'a') v.b = CAT[cat].paint === 'eyes' ? v.b : CAT[cat].paint === 'hair' ? v.a : dim; else if (CAT[cat].paint !== 'hair' && CAT[cat].paint !== 'eyes') v.a = dim; v.p = ''; tile(x, cat, v); return cv; };
+    const v = { ...(n.id ? n : version(cat, 0, 0)) }; if (['mouth', 'brows'].includes(cat)) { tile(x, cat, v); return cv; } const dim = '#efe4ec'; if (isHair(cat)) { x.setTransform(1, 0, 0, 1, 0, 0); lock(x, v.a, v.b, on); return cv; } if (on === 'a') v.b = CAT[cat].paint === 'eyes' ? v.b : dim; else if (CAT[cat].paint !== 'eyes') v.a = dim; v.p = ''; tile(x, cat, v); return cv; };
 
   const lockB = btn('unlocked', 'Keep this', () => { if (S.locks[cat]) delete S.locks[cat]; else S.locks[cat] = 1; play('lock'); store.touch(); locks(); }, 'lock'), one = btn('gift', 'Surprise just this', () => { change(surprise(p.look, {}, cat), null, 'surprise'); tray(); }, 'one');
-  const locks = () => { for (const [id, b] of tabs) b.classList.toggle('kept', !!S.locks[id]); lockB.replaceChildren(icon(S.locks[cat] ? 'locked' : 'unlocked')); lockB.classList.toggle('on', !!S.locks[cat]); lockB.setAttribute('aria-pressed', !!S.locks[cat]); };
+  const sideB = new Map(['bangs', 'back'].map(id => [id, h('button', { type: 'button', class: 'side', 'data-side': id, 'aria-label': id === 'back' ? 'Back hair' : 'Front hair', onclick: () => { if (cat !== id) { play('tap'); open(id); } } }, h('canvas', { width: 176, height: 144 }), h('span', { class: 'pad' }, icon('locked')))])), switcher = h('div', { class: 'sides' }, [...sideB.values()]);
+  // each side of the switch is her own head, with only that half of the hair in colour
+  const sides = () => { for (const [id, b] of sideB) { const cv = b.firstChild, x = cv.getContext('2d'), k = { ...p.look, hat: null, wear: null, hold: null, size: 'child' }, ghost = { a: '#eadfea', b: '#eadfea', p: '' }, s = id === 'back' ? .46 : .47; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 176, 144); x.setTransform(s, 0, 0, s, 88, 78); halves(x, k, id, ghost); b.classList.toggle('on', cat === id); b.setAttribute('aria-pressed', cat === id); } };
+  const locks = () => { for (const [id, b] of tabs) b.classList.toggle('kept', id === 'hair' ? !!(S.locks.bangs || S.locks.back) : !!S.locks[id]); for (const [id, b] of sideB) b.classList.toggle('kept', !!S.locks[id]); lockB.replaceChildren(icon(S.locks[cat] ? 'locked' : 'unlocked')); lockB.classList.toggle('on', !!S.locks[cat]); lockB.setAttribute('aria-pressed', !!S.locks[cat]); };
   const bin = btn('trash', 'This person moves away', () => { if (!bin.classList.contains('sure')) { bin.classList.add('sure'); bin.replaceChildren(icon('check')); play('off'); setTimeout(() => { bin.classList.remove('sure'); bin.replaceChildren(icon('trash')); }, 2600); return; } store.remove('people', p.id); S.cur = S.people[0].id; play('off'); show(street); }, 'bin');
-  const open = id => { closet.cat = cat = id; for (const [k, b] of tabs) b.classList.toggle('on', k === id); tabs.get(id).scrollIntoView({ block: 'nearest', inline: 'nearest' }); list = id === 'people' ? CAT.people.items.map(size => ({ size })) : [...(CAT[id].off ? [null] : []), ...shelf(id)]; shelfGrid.set(list.length); tray(); locks(); bin.hidden = id !== 'people' || !!closet.from || S.people.length < 2; };
+  const open = id => { if (tabOf(id) !== tabOf(cat)) part = 'a'; closet.cat = cat = id; if (isHair(id)) { closet.side = id; sides(); } switcher.hidden = !isHair(id); shelfGrid.el.parentNode.classList.toggle('hairy', isHair(id)); for (const [k, b] of tabs) b.classList.toggle('on', k === tabOf(id)); tabs.get(tabOf(id)).scrollIntoView({ block: 'nearest', inline: 'nearest' }); list = id === 'people' ? CAT.people.items.map(size => ({ size })) : [...(CAT[id].off ? [null] : []), ...(isHair(id) ? CAT[id].items.map(k => ({ id: k })) : shelf(id))]; shelfGrid.set(list.length); tray(); locks(); bin.hidden = id !== 'people' || !!closet.from || S.people.length < 2; };
 
-  root.append(stage, strip, h('div', { class: 'shelf' }, h('div', { class: 'head' }, one, bin, h('span', { class: 'gap' }), lockB), shelfGrid.el, trayEl));
+  root.append(stage, strip, h('div', { class: 'shelf' }, h('div', { class: 'head' }, one, bin, h('span', { class: 'gap' }), switcher, h('span', { class: 'gap' }), lockB), shelfGrid.el, trayEl));
   open(cat); paintBig(); marks(); idle();
   const ro = new ResizeObserver(() => paintBig()); ro.observe(stage);
-  return { end() { clearTimeout(wake); clearTimeout(blink); ro.disconnect(); }, refresh() { p = person(); paintBig(); marks(); tray(); } };
+  return { end() { clearTimeout(wake); clearTimeout(blink); ro.disconnect(); }, refresh() { p = person(); paintBig(); marks(); tray(); if (isHair(cat)) open(cat); } };
 }
 
 /* ---------------------------------------------------------------- pictures */
