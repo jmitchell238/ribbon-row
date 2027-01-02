@@ -5,7 +5,8 @@ import { curtainHalf } from './walls.js';
 import { Pen, path, star, mix } from './art/rig.js';
 import { figure, measure, handAt, POSES } from './art/figure.js';
 import { h, btn, icon, later, dpr } from './dom.js';
-import { play, clap, tune } from './sound.js';
+import { play, clap } from './sound.js';
+import { song } from './music.js';
 
 const SIZE = .64, MAX = 6, TAPS = ['wave', 'cheer', 'peace', 'sass', 'shy', 'star', 'proud', 'easy'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -98,7 +99,7 @@ export function scene(app, place) {
     if (k === 'light') { bits.light = ((bits.light || 0) + 1) % 5; play('paint'); mood(); return keep(); } if (k === 'night') { bits.night = bits.night ? 0 : 1; play('lock'); paintFix(e); drawBack(); mood(); return keep(); }
     if (k === 'music') { bits.music = bits.music ? 0 : 1; play('bell'); mood(); return keep(); }
     if (k === 'scoop') { const c = things.find(t => t.id === 'cone'); play('bell'); if (c.by || c.drag) { c.v = (c.v + 1) % c.t.vs.length; paintThing(c); if (c.by) paintPerson(c.by); return; } c.v = (c.v + 1) % c.t.vs.length; paintThing(c); c.x = 1340; c.on = 'bar'; level(c); put(c, true); jig(c, 'jump'); burst(1340, 560, 8); noteThing(c); } };
-  const mood = () => { const on = things.length && all; dark.className = 'dark' + (bits.night ? ' night' : '') + (running ? ' showtime' : ''); dark.style.setProperty('--beam', ['#fff1b8', '#ff8fb4', '#8fd6f2', '#b9f09a', '#c9a6ff'][bits.light || 0]); view.classList.toggle('lit', place === 'show'); world.classList.toggle('dance', !!bits.music); tune(running ? 'show' : bits.music ? 'room' : null); return on; };
+  const mood = () => { const on = things.length && all; dark.className = 'dark' + (bits.night ? ' night' : '') + (running ? ' showtime' : ''); dark.style.setProperty('--beam', ['#fff1b8', '#ff8fb4', '#8fd6f2', '#b9f09a', '#c9a6ff'][bits.light || 0]); view.classList.toggle('lit', place === 'show'); world.classList.toggle('dance', !!bits.music); running || bits.music ? song('cheery', running ? 'show' : 'room') : song(place === 'show' ? 'carefree' : 'bossa'); return on; };
 
   view.addEventListener('pointerdown', ev => {
     if (ev.button || ev.target.closest('button')) return; ev.preventDefault(); const [x, y] = toWorld(ev), hit = pick(x, y); if (!hit) return; try { view.setPointerCapture(ev.pointerId); } catch { /* gone */ }
@@ -147,5 +148,5 @@ export function scene(app, place) {
   const root = app.root; root.append(view, h('div', { class: 'top' }, btn('map', 'Back to the map', () => { play('tap'); app.town(); }), h('span', { class: 'gap' }), btn('broom', 'Tidy up', tidyUp)), tray); world.append(dark);
   for (const c of sv.cast) { const e = person(c), s = c.seat && seats.find(q => q.id === c.seat && !q.by); if (s) sitOn(e, s); else { delete c.seat; e.x = clamp(e.x, 40, 1560); e.y = clamp(e.y, D.floor[0], D.floor[1]); } const t = c.hold && things.find(q => q.id === c.hold && !q.by); if (t) { t.by = e; t.el.style.visibility = 'hidden'; } else delete c.hold; }
   for (const t of things) { level(t); put(t, true); } fit(); crew(); mood(); const ro = new ResizeObserver(() => { if (Math.abs(view.clientWidth - back.width / Math.min(1.5, dpr())) > 2 || Math.abs(view.clientHeight - back.height / Math.min(1.5, dpr())) > 2) fit(); }); ro.observe(view);
-  return { end() { ended = true; stopShow(); timers.forEach(clearTimeout); all.forEach(e => clearTimeout(e.face)); tune(null); ro.disconnect(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); }, refresh() { app.again(place); } };
+  return { end() { ended = true; stopShow(); timers.forEach(clearTimeout); all.forEach(e => clearTimeout(e.face)); ro.disconnect(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); }, refresh() { app.again(place); } };
 }

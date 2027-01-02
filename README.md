@@ -19,6 +19,7 @@ npx --yes http-server -p 8123 -c-1
 - `js/app.js` the screens, `js/scene.js` playing in a place, `js/gifts.js` the gift shop
 - `js/paintbox.js` the shared drawing tools, `js/town.js` the map, `js/walls.js` the rooms, `js/shops.js` the street and the shop interiors, `js/world.js` the furniture and things, `js/backdrops.js` the photo backdrops
 - `js/store.js` saves, kept on the device
+- `js/music.js` the songs and where they play, `js/sound.js` the small sounds. `tools/songs/make-songs.py` cuts a downloaded song into a loop
 - `tools/sheet.html` every piece on three people. Add `?pack=clover` for one pack
 - `tools/cover.html` the pictures for the Arcade Hub
 - `tools/webkit-check/` runs the game in Safari's engine and takes pictures
@@ -31,4 +32,4 @@ npx --yes http-server -p 8123 -c-1
 
 ## Credits
 
-All pictures, names and sounds are original. The lettering is Grandstander, under the SIL Open Font License (`fonts/OFL.txt`).
+The music is by Kevin MacLeod (incompetech.com), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [CREDITS.md](CREDITS.md) lists each song. All pictures, names and small sounds are original. The lettering is Grandstander, under the SIL Open Font License (`fonts/OFL.txt`).

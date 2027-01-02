@@ -80,3 +80,5 @@ button:focus-visible,.file:focus-within{outline:4px solid #4f8fe0;outline-offset
 .desk:has(.rung)+.x{visibility:hidden}
 
 @media (max-height:700px){.gifts{padding:70px 20px 40px}.buying>.x{bottom:12px}}
+
+.note-card a{color:#b3246b;text-underline-offset:3px}

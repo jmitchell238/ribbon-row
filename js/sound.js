@@ -1,10 +1,11 @@
 // Small made-up sounds, silent until the first touch. Mute is remembered.
 const KEY = 'ribbon-row:muted';
 const S = { pop: [[520, 760, .09, .12]], tap: [[420, 480, .06, .08]], paint: [[300, 620, .14, .1], [620, 820, .1, .06, .07]], twirl: [[380, 900, .22, .09], [900, 1200, .14, .06, .16]], heart: [[660, 660, .12, .1], [880, 880, .14, .1, .1], [1320, 1320, .24, .08, .2]], undo: [[620, 360, .12, .1]], redo: [[360, 620, .12, .1]], lock: [[900, 700, .05, .08], [500, 480, .07, .1, .06]], surprise: [[523, 523, .09, .09], [659, 659, .09, .09, .08], [784, 784, .09, .09, .16], [1046, 1046, .22, .1, .24]], off: [[480, 260, .12, .09]], munch: [[220, 160, .05, .12], [260, 150, .05, .12, .09], [200, 140, .06, .12, .18]], meow: [[620, 940, .13, .1], [940, 520, .2, .09, .13]], woof: [[240, 130, .09, .14], [260, 130, .1, .14, .15]], boing: [[180, 520, .16, .11], [520, 300, .12, .07, .15]], drop: [[300, 180, .08, .1]], bell: [[1180, 1180, .3, .07], [1568, 1568, .36, .05, .06]], snap: [[1800, 900, .03, .1], [1400, 500, .06, .1, .07]] };
-let ctx, last = 0; export const sound = { muted: false };
+let ctx, last = 0, tell = () => {}; export const sound = { muted: false };
+export const audio = () => ctx, onSound = f => { tell = f; }; // for js/music.js: told when sound starts, stops or is muted
 try { sound.muted = localStorage.getItem(KEY) === '1'; } catch { /* private mode */ }
-export function mute(v) { sound.muted = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* not remembered */ } }
-addEventListener('pointerdown', () => { try { ctx ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); } catch { /* no sound */ } }, true);
+export function mute(v) { sound.muted = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* not remembered */ } tell(); }
+addEventListener('pointerdown', () => { try { if (!ctx) { ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); ctx.onstatechange = () => tell(); } if (ctx.state !== 'running') ctx.resume().catch(() => {}); } catch { /* no sound */ } }, true);
 document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
 export function play(name) {
   if (sound.muted || !ctx || ctx.state !== 'running' || ctx.currentTime - last < .04) return; last = ctx.currentTime;
@@ -12,7 +13,7 @@ export function play(name) {
 }
 // clapping: short puffs of noise
 export function clap() { if (sound.muted || !ctx || ctx.state !== 'running') return; const b = clap.b ??= (() => { const n = ctx.createBuffer(1, ctx.sampleRate * .05, ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; return n; })(); for (let i = 0; i < 26; i++) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = .8 + Math.random() * .5; g.gain.value = .05 + Math.random() * .05; s.connect(g).connect(ctx.destination); s.start(ctx.currentTime + Math.random() * 1.3); } }
-// two little made-up tunes, notes as steps of a scale
+// two little made-up tunes, notes as steps of a scale. They play only when a song can't be had
 const TUNES = { show: [0, 4, 7, 4, 9, 7, 4, 7, 0, 4, 7, 11, 12, 11, 7, 4], room: [0, null, 7, 4, null, 7, 9, null, 5, null, 9, 7, null, 4, 2, null] };
 let beat = 0, step = 0;
 export function tune(name) { clearInterval(beat); beat = 0; if (!name) return; step = 0; const t = TUNES[name], gap = name === 'show' ? 190 : 260; beat = setInterval(() => { if (sound.muted || !ctx || ctx.state !== 'running' || document.hidden) return; const s = t[step % 16], low = [0, -3, -5, -7][Math.floor(step / 8) % 4]; const note = (semi, d, v, type) => { const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + .02; o.type = type; o.frequency.value = 392 * 2 ** (semi / 12); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(v, at + .015); g.gain.exponentialRampToValueAtTime(.0001, at + d); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + d + .03); }; if (s !== null) note(s, .24, .045, 'triangle'); if (step % 4 === 0) note(low - 12, .34, .06, 'sine'); step++; }, gap); }

@@ -11,6 +11,7 @@ import { shopfront, streetSky, dressing } from './shops.js';
 import { Store, newId } from './store.js';
 import { h, icon, btn, grid, later, dpr } from './dom.js';
 import { play, sound, mute } from './sound.js';
+import { song, SONGS } from './music.js';
 import { GAME_VERSION, HUB_URL } from './config.js';
 
 const root = document.getElementById('app'), store = new Store(), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,7 +29,7 @@ function stand(cv, look, { w, h: H, pose, face, foot = 14, room = 1, by = 0, sca
 }
 const card = (look, w, H, o = {}) => { const cv = h('canvas', { class: 'pic', style: `width:${w}px;height:${H}px` }); later(cv, () => stand(cv, look, { w, h: H, foot: H * .04, ...o })); return cv; };
 
-function show(make, ...a) { store.flush(); document.querySelectorAll('.over').forEach(e => e.remove()); screen?.end?.(); root.replaceChildren(); screen = make(...a) || {}; root.dataset.screen = make.name; }
+function show(make, ...a) { store.flush(); document.querySelectorAll('.over').forEach(e => e.remove()); screen?.end?.(); root.replaceChildren(); screen = make(...a) || {}; root.dataset.screen = make.name; song('carefree'); }
 function over(cls, label, ...kids) { const e = h('section', { class: 'over ' + cls, role: 'dialog', 'aria-label': label }, ...kids); document.body.append(e); return e; }
 function burst(host, big) { if (calm.matches) return; for (let i = 0; i < (big ? 18 : 9); i++) { const a = Math.random() * 6.28, d = 90 + Math.random() * (big ? 260 : 170), s = h('i', { class: 'spark', style: `--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;--c:${['#ffd24a', '#ff6f9f', '#6fdcd0', '#a684ea', '#ffffff'][i % 5]};animation-delay:${Math.random() * 90}ms` }); host.append(s); setTimeout(() => s.remove(), 900); } }
 
@@ -175,12 +176,16 @@ const book = onPick => { play('tap'); pages('looks', 'Look book', onPick); }, al
 
 /* ---------------------------------------------------------------- for grown-ups: press and hold the gear */
 function gear() { let t; const b = btn('gear', 'Grown-ups: press and hold', () => {}, 'gear'), stop = () => { clearTimeout(t); b.classList.remove('hold'); }; b.addEventListener('pointerdown', () => { b.classList.add('hold'); t = setTimeout(() => { stop(); grownups(); }, 900); }); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(e, stop); b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('keydown', e => { if (e.key === 'Enter') grownups(); }); b.classList.toggle('warn', !store.safe); return b; }
+const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+function credits() {
+  const e = over('grown', 'Music credits', h('div', { class: 'note-card' }, h('h2', {}, 'Music credits'), ...Object.values(SONGS).map(s => h('p', {}, h('b', {}, s.title), ` by ${s.by}. `, out(s.page, 'Song page'), ', ', out(s.licence[1], s.licence[0]), `. Plays in: ${s.where[0].toLowerCase() + s.where.slice(1)}.`)), h('p', { class: 'small' }, 'Each song was cut to one loop, mixed to one channel and made quieter. Thank you to the artist for sharing them.'), h('button', { type: 'button', class: 'done', onclick: () => e.remove() }, 'Close')));
+}
 function grownups() {
   const note = h('p', { class: 'note', role: 'status' }), say = t => { note.textContent = t; }, name = `ribbon-row-${new Date().toLocaleDateString('en-CA')}.json`;
   const out = async () => { const text = store.export(); const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); say('Backup saved.'); };
   const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Backup file' }); file.addEventListener('change', async () => { try { const n = store.import(await file.files[0].text()); S = store.state; own(S.packs); say(n ? `Added ${n} from the backup.` : 'Everything in that backup is already here.'); screen.refresh?.(); } catch { say('That file is not a Ribbon Row backup.'); } file.value = ''; });
   const where = store.kept.device ? 'Saving works. Everything stays on this device.' : 'This browser is not keeping saves right now. Save a backup before closing.';
-  const e = over('grown', 'For grown-ups', h('div', { class: 'note-card' }, h('h2', {}, 'For grown-ups'), h('p', {}, 'Ribbon Row is free, with no ads, purchases, accounts or tracking.'), h('p', { class: store.safe ? 'ok' : 'bad' }, where), h('p', {}, `${S.looks.length} looks, ${S.photos.length} photos and ${S.people.length} people so far.`), h('div', { class: 'rowb' }, h('button', { type: 'button', onclick: out }, 'Save a backup'), h('label', { class: 'file' }, 'Load a backup', file)), h('p', { class: 'small' }, 'Loading a backup adds to what is here and never replaces it.'), note, h('p', { class: 'small' }, `Version ${GAME_VERSION}`), h('button', { type: 'button', class: 'done', onclick: () => e.remove() }, 'Close')));
+  const e = over('grown', 'For grown-ups', h('div', { class: 'note-card' }, h('h2', {}, 'For grown-ups'), h('p', {}, 'Ribbon Row is free, with no ads, purchases, accounts or tracking.'), h('p', { class: store.safe ? 'ok' : 'bad' }, where), h('p', {}, `${S.looks.length} looks, ${S.photos.length} photos and ${S.people.length} people so far.`), h('div', { class: 'rowb' }, h('button', { type: 'button', onclick: out }, 'Save a backup'), h('label', { class: 'file' }, 'Load a backup', file)), h('p', { class: 'small' }, 'Loading a backup adds to what is here and never replaces it.'), note, h('p', { class: 'small' }, `Version ${GAME_VERSION}`), h('button', { type: 'button', onclick: credits }, 'Music credits'), h('button', { type: 'button', class: 'done', onclick: () => e.remove() }, 'Close')));
 }
 
 /* ---------------------------------------------------------------- start */
